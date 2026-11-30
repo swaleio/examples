@@ -10,9 +10,9 @@ different, so the threshold can be checked.
 |------|-----------------|---------|
 | Fetch this repository's scripts at `examples_ref` | `swaleio/python-3-13` | `cpu-4` |
 | Fetch the embedding model | `swaleio/hf-download` | `cpu-4` |
-| Number the rows, write one embedding request per row, count exact duplicates | `swaleio/duckdb` | `cpu-4` |
+| Number the rows, write one embedding request per row, cutting a text longer than the model takes, count exact duplicates | `swaleio/duckdb` | `cpu-4` |
 | Embed | `swaleio/vllm-batch` | `a100-1` |
-| Collect the vectors | `swaleio/duckdb` | `cpu-4` |
+| Collect the vectors and count failed requests; a row whose request failed is kept | `swaleio/duckdb` | `cpu-4` |
 | Find near-duplicate pairs and the rows to drop ([`similar_pairs.py`](similar_pairs.py)) | `swaleio/python-3-13` | `cpu-4` |
 | Show sample pairs, write the dataset without the dropped rows | `swaleio/duckdb` | `cpu-4` |
 | Upload to the Hub, when `hub_repo` is set | `swaleio/hf-upload` | `cpu-4` |

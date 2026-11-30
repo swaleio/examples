@@ -72,10 +72,12 @@ blocks:
             # tokens are listed in tokenizer.json.
             import json, os
             path = os.path.join(os.environ["WORKFLOW_STORAGE"], "sft", "tokenizer_config.json")
-            config = json.load(open(path))
+            with open(path) as f:
+                config = json.load(f)
             if isinstance(config.get("extra_special_tokens"), list):
                 del config["extra_special_tokens"]
-                json.dump(config, open(path, "w"), indent=2)
+                with open(path, "w") as f:
+                    json.dump(config, f, indent=2, ensure_ascii=False)
                 print("removed the list-form extra_special_tokens")
 
       evaluate:

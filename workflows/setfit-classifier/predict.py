@@ -19,7 +19,7 @@ def main():
 
     model = SetFitModel.from_pretrained(args.model).to("cuda")
     rows = pq.read_table(args.eval).to_pydict()
-    names = model.predict(rows["text"], batch_size=64, as_numpy=True).tolist()
+    names = [str(name) for name in model.predict(rows["text"], batch_size=64)]
     index = {label: i for i, label in enumerate(model.labels)}
     pq.write_table(pa.table({"label": rows["label"], "prediction": [index[n] for n in names]}), args.output)
     print(f"predicted {len(names)} texts")

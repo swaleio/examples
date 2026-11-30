@@ -47,7 +47,9 @@ def main():
             eval_strategy="epoch",
             save_strategy="no",
             bf16=True,
-            dataloader_num_workers=2,
+            # The pixels are already prepared. Worker processes would hand batches over through
+            # /dev/shm, which a container keeps small by default, so load in-process.
+            dataloader_num_workers=0,
             remove_unused_columns=False,
             report_to="none",
         ),

@@ -27,8 +27,12 @@ def main():
 
     with open(f"{args.model}/preprocessor_config.json") as f:
         config = json.load(f)
-    size = config.get("size", {})
-    height, width = size.get("height", size.get("shortest_edge", 224)), size.get("width", size.get("shortest_edge", 224))
+    # Older configs give the size as one number, newer ones as height and width.
+    size = config.get("size", 224)
+    if isinstance(size, int):
+        height = width = size
+    else:
+        height, width = size.get("height", size.get("shortest_edge", 224)), size.get("width", size.get("shortest_edge", 224))
     mean = np.array(config.get("image_mean", [0.5, 0.5, 0.5]), dtype=np.float32)[:, None, None]
     std = np.array(config.get("image_std", [0.5, 0.5, 0.5]), dtype=np.float32)[:, None, None]
 

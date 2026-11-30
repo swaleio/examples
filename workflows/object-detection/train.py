@@ -72,7 +72,9 @@ def main():
             warmup_steps=100,
             max_grad_norm=0.1,
             save_strategy="no",
-            dataloader_num_workers=2,
+            # Worker processes hand batches over through /dev/shm, which a container keeps
+            # small by default; a batch of full-size images does not fit, so load in-process.
+            dataloader_num_workers=0,
             remove_unused_columns=False,
             report_to="none",
         ),

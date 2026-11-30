@@ -11,7 +11,7 @@ inputs:
     default: Qwen/Qwen2.5-0.5B-Instruct
   model_b:
     description: Hub repo id of the second fine-tune.
-    default: Qwen/Qwen2.5-Coder-0.5B-Instruct
+    default: numind/NuExtract-1.5-tiny
   eval_task:
     description: The lm-evaluation-harness task the merge and both parents are scored on.
     default: gsm8k

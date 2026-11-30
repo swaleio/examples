@@ -67,7 +67,8 @@ blocks:
               FROM (SELECT * FROM '${{inputs.dataset}}' LIMIT ${{inputs.limit}});
             COPY rows TO '${{env.WORKFLOW_STORAGE}}/rows.parquet' (FORMAT parquet);
             COPY (SELECT id::VARCHAR AS custom_id, 'POST' AS method, '/v1/embeddings' AS url,
-                         {'model': '${{env.WORKFLOW_STORAGE}}/model', 'input': "${{inputs.text_column}}"} AS body
+                         {'model': '${{env.WORKFLOW_STORAGE}}/model', 'input': "${{inputs.text_column}}",
+                          'truncate_prompt_tokens': -1} AS body
                   FROM rows)
               TO '${{env.WORKFLOW_STORAGE}}/requests.jsonl' (FORMAT json);
             SELECT count(*) AS rows, count(DISTINCT "${{inputs.text_column}}") AS exactly_distinct FROM rows;
@@ -91,10 +92,14 @@ blocks:
           - embed
         args:
           sql: |
+            CREATE TABLE responses AS SELECT * FROM read_json('${{env.WORKFLOW_STORAGE}}/embeddings.jsonl');
             COPY (SELECT custom_id::BIGINT AS id, response.body.data[1].embedding::FLOAT[] AS embedding
-                  FROM read_json('${{env.WORKFLOW_STORAGE}}/embeddings.jsonl'))
+                  FROM responses WHERE response.status_code = 200)
               TO '${{env.WORKFLOW_STORAGE}}/vectors.parquet' (FORMAT parquet);
-            SELECT count(*) AS vectors, len(any_value(embedding)) AS dimensions FROM '${{env.WORKFLOW_STORAGE}}/vectors.parquet';
+            SELECT count(*) FILTER (WHERE response.status_code = 200) AS vectors,
+                   count(*) FILTER (WHERE response.status_code IS DISTINCT FROM 200) AS failed,
+                   len(any_value(response.body.data[1].embedding)) AS dimensions
+              FROM responses;
 
       find_pairs:
         name: Find near-duplicate pairs
