@@ -1,0 +1,5 @@
+# What the object-detection CPU steps install into the python-3-13 task.
+pycocotools==2.0.11
+numpy==2.5.5
+pyarrow==26.0.1
+pillow==13.0.0

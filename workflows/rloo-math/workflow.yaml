@@ -1,0 +1,124 @@
+name: Train maths reasoning with RLOO
+description: Trains a model on maths word problems with TRL's RLOO, rewarding answers that match the reference, and compares its GSM8K score before and after.
+compute_type: cpu-4
+
+inputs:
+  model:
+    description: Hub repo id of the chat model to train. All of its weights are trained.
+    default: Qwen/Qwen2.5-0.5B-Instruct
+  train_questions:
+    description: Number of GSM8K training questions to train on.
+    default: "2000"
+  hub_repo:
+    description: Hub model repo to upload the trained model to, as namespace/name. Leave empty to keep it on the workspace only.
+    default: ""
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      prepare:
+        name: Prepare prompts and solutions
+        uses: swaleio/duckdb
+        args:
+          sql: |
+            -- RLOO reads a prompt column of chat messages; accuracy_reward compares each
+            -- answer with the solution column, the number after #### in GSM8K's answers.
+            COPY (
+              SELECT [{'role': 'user', 'content': question || '\nPut the final answer in \boxed{}.'}] AS prompt,
+                     trim(split_part(answer, '####', 2)) AS solution
+              FROM 'hf://datasets/openai/gsm8k/main/train-*.parquet'
+              LIMIT ${{inputs.train_questions}}
+            ) TO '${{env.WORKFLOW_STORAGE}}/rloo-train.parquet' (FORMAT parquet);
+            SELECT count(*) AS questions FROM '${{env.WORKFLOW_STORAGE}}/rloo-train.parquet';
+
+      write_config:
+        name: Write training config
+        uses: swaleio/bash
+        args:
+          script: |
+            cat > "$WORKFLOW_STORAGE/rloo.yaml" <<EOF
+            model_name_or_path: ${{inputs.model}}
+            datasets:
+              - path: parquet
+                data_files: $WORKFLOW_STORAGE/rloo-train.parquet
+                split: train
+            reward_funcs:
+              - accuracy_reward
+            learning_rate: 1.0e-6
+            num_train_epochs: 1
+            per_device_train_batch_size: 16
+            num_generations: 8
+            max_completion_length: 512
+            bf16: true
+            report_to: none
+            save_strategy: "no"
+            output_dir: $WORKFLOW_STORAGE/trained
+            EOF
+
+      train:
+        name: Train with RLOO
+        uses: swaleio/trl-rloo
+        compute_type: a100-1
+        start_on:
+          - prepare
+          - write_config
+        args:
+          config: ${{env.WORKFLOW_STORAGE}}/rloo.yaml
+          token: ${{secrets.hf_token}}
+
+      evaluate_base:
+        name: Evaluate the base model
+        uses: swaleio/lm-eval
+        compute_type: a100-1
+        args:
+          model_dir: ${{inputs.model}}
+          tasks: gsm8k
+          output_path: ${{env.WORKFLOW_STORAGE}}/eval-base
+          token: ${{secrets.hf_token}}
+
+      evaluate_trained:
+        name: Evaluate the trained model
+        uses: swaleio/lm-eval
+        compute_type: a100-1
+        start_on:
+          - train
+        args:
+          model_dir: ${{env.WORKFLOW_STORAGE}}/trained
+          tasks: gsm8k
+          output_path: ${{env.WORKFLOW_STORAGE}}/eval-trained
+
+      compare:
+        name: Compare
+        uses: swaleio/duckdb
+        start_on:
+          - evaluate_base
+          - evaluate_trained
+        args:
+          sql: |
+            SELECT CASE WHEN filename LIKE '%/eval-base/%' THEN 'base' ELSE 'trained' END AS model,
+                   round((results.gsm8k->>'$."exact_match,strict-match"')::DOUBLE, 4) AS strict_match,
+                   round((results.gsm8k->>'$."exact_match,flexible-extract"')::DOUBLE, 4) AS flexible_extract
+            FROM read_json(['${{env.WORKFLOW_STORAGE}}/eval-base/*/results_*.json',
+                            '${{env.WORKFLOW_STORAGE}}/eval-trained/*/results_*.json'],
+                           filename = true, columns = {'results': 'STRUCT(gsm8k JSON)'})
+            ORDER BY model;
+
+      publish:
+        name: Upload when asked
+        start_on:
+          - compare
+        if:
+          condition: ${{inputs.hub_repo}}
+          true: upload
+
+  upload:
+    tasks:
+      upload_model:
+        name: Upload to the Hub
+        uses: swaleio/hf-upload
+        args:
+          repo: ${{inputs.hub_repo}}
+          source: ${{env.WORKFLOW_STORAGE}}/trained
+          token: ${{secrets.hf_token}}

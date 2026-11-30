@@ -1,0 +1,181 @@
+name: Sentence embeddings for retrieval
+description: Fine-tunes a sentence-embedding model on question and answer pairs, embeds held-out pairs with the base and the fine-tuned model, and compares their retrieval recall and MRR in SQL.
+compute_type: cpu-4
+
+inputs:
+  model:
+    description: Hub repo id of the sentence-embedding model to fine-tune.
+    default: sentence-transformers/all-MiniLM-L6-v2
+  train_data:
+    description: Parquet file or glob of training pairs, as a DuckDB path.
+    default: hf://datasets/openai/gsm8k/main/train-*.parquet
+  eval_data:
+    description: Parquet file or glob of held-out pairs, as a DuckDB path.
+    default: hf://datasets/openai/gsm8k/main/test-*.parquet
+  anchor_column:
+    description: Column holding the query side of each pair.
+    default: question
+  positive_column:
+    description: Column holding the document that answers it.
+    default: answer
+  epochs:
+    description: Training epochs.
+    default: "1"
+  examples_ref:
+    description: Branch, tag or commit of swaleio/examples whose scripts run.
+    default: main
+  hub_repo:
+    description: Hub model repo to upload the fine-tuned model to, as namespace/name. Leave empty to keep it on the workspace only.
+    default: ""
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch_scripts:
+        name: Fetch the example scripts
+        uses: swaleio/python-3-13
+        args:
+          script: |
+            import io, os, tarfile, urllib.request
+
+            ref = "${{inputs.examples_ref}}"
+            url = f"https://codeload.github.com/swaleio/examples/tar.gz/{ref}"
+            with urllib.request.urlopen(url) as response:
+                archive = tarfile.open(fileobj=io.BytesIO(response.read()))
+            members = []
+            for member in archive.getmembers():
+                member.name = member.name.partition("/")[2]
+                if member.name:
+                    members.append(member)
+            archive.extractall(os.path.join(os.environ["WORKFLOW_STORAGE"], "examples"), members=members, filter="data")
+            print(f"fetched swaleio/examples at {ref}")
+
+      fetch_model:
+        name: Fetch the model
+        uses: swaleio/hf-download
+        args:
+          repo: ${{inputs.model}}
+          dest: ${{env.WORKFLOW_STORAGE}}/base-model
+          token: ${{secrets.hf_token}}
+
+      prepare:
+        name: Build the pairs
+        uses: swaleio/duckdb
+        args:
+          sql: |
+            COPY (SELECT DISTINCT "${{inputs.anchor_column}}" AS anchor, "${{inputs.positive_column}}" AS positive
+                  FROM '${{inputs.train_data}}')
+              TO '${{env.WORKFLOW_STORAGE}}/train-pairs.parquet' (FORMAT parquet);
+            COPY (SELECT row_number() OVER () AS id, "${{inputs.anchor_column}}" AS anchor, "${{inputs.positive_column}}" AS positive
+                  FROM '${{inputs.eval_data}}')
+              TO '${{env.WORKFLOW_STORAGE}}/eval-pairs.parquet' (FORMAT parquet);
+            SELECT (SELECT count(*) FROM '${{env.WORKFLOW_STORAGE}}/train-pairs.parquet') AS train_pairs,
+                   (SELECT count(*) FROM '${{env.WORKFLOW_STORAGE}}/eval-pairs.parquet') AS eval_pairs;
+
+      train:
+        name: Train
+        uses: swaleio/transformers
+        compute_type: a100-1
+        start_on:
+          - fetch_scripts
+          - fetch_model
+          - prepare
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            examples = f"{storage}/examples"
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--no-deps", "--target", "/tmp/deps",
+                            "-r", f"{examples}/requirements/gpu-sentence-transformers.txt"], check=True)
+            subprocess.run([sys.executable, f"{examples}/workflows/sentence-embeddings/train.py",
+                            "--model", f"{storage}/base-model", "--pairs", f"{storage}/train-pairs.parquet",
+                            "--epochs", "${{inputs.epochs}}", "--output", f"{storage}/model"],
+                           env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
+
+      embed_base:
+        name: Embed with the base model
+        uses: swaleio/transformers
+        compute_type: a100-1
+        start_on:
+          - fetch_scripts
+          - fetch_model
+          - prepare
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            examples = f"{storage}/examples"
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--no-deps", "--target", "/tmp/deps",
+                            "-r", f"{examples}/requirements/gpu-sentence-transformers.txt"], check=True)
+            subprocess.run([sys.executable, f"{examples}/workflows/sentence-embeddings/embed.py",
+                            "--model", f"{storage}/base-model", "--pairs", f"{storage}/eval-pairs.parquet",
+                            "--output", f"{storage}/vectors-base.parquet"],
+                           env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
+
+      embed_tuned:
+        name: Embed with the fine-tuned model
+        uses: swaleio/transformers
+        compute_type: a100-1
+        start_on:
+          - train
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            examples = f"{storage}/examples"
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--no-deps", "--target", "/tmp/deps",
+                            "-r", f"{examples}/requirements/gpu-sentence-transformers.txt"], check=True)
+            subprocess.run([sys.executable, f"{examples}/workflows/sentence-embeddings/embed.py",
+                            "--model", f"{storage}/model", "--pairs", f"{storage}/eval-pairs.parquet",
+                            "--output", f"{storage}/vectors-tuned.parquet"],
+                           env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
+
+      score:
+        name: Compare retrieval
+        uses: swaleio/duckdb
+        start_on:
+          - embed_base
+          - embed_tuned
+        args:
+          sql: |
+            -- Each query's own answer is the one document that counts as relevant. The
+            -- vectors are normalised, so their dot product is their cosine similarity.
+            CREATE TABLE vectors AS
+              SELECT 'base' AS model, * FROM '${{env.WORKFLOW_STORAGE}}/vectors-base.parquet'
+              UNION ALL
+              SELECT 'fine-tuned', * FROM '${{env.WORKFLOW_STORAGE}}/vectors-tuned.parquet';
+            CREATE TABLE ranks AS
+              SELECT model, query, rank FROM (
+                SELECT q.model, q.id AS query, d.id AS document,
+                       row_number() OVER (PARTITION BY q.model, q.id
+                                          ORDER BY list_dot_product(q.embedding, d.embedding) DESC) AS rank
+                FROM vectors q JOIN vectors d ON q.model = d.model AND q.role = 'query' AND d.role = 'document')
+              WHERE query = document;
+            SELECT model, count(*) AS queries,
+                   round(avg((rank = 1)::INT), 4) AS recall_at_1,
+                   round(avg((rank <= 10)::INT), 4) AS recall_at_10,
+                   round(avg(1.0 / rank), 4) AS mrr
+              FROM ranks GROUP BY model ORDER BY model;
+
+      publish:
+        name: Upload when asked
+        start_on:
+          - score
+        if:
+          condition: ${{inputs.hub_repo}}
+          true: upload
+
+  upload:
+    tasks:
+      upload_model:
+        name: Upload to the Hub
+        uses: swaleio/hf-upload
+        args:
+          repo: ${{inputs.hub_repo}}
+          source: ${{env.WORKFLOW_STORAGE}}/model
+          token: ${{secrets.hf_token}}

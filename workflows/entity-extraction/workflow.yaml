@@ -1,0 +1,145 @@
+name: Entity extraction with GLiNER
+description: Extracts named entities of types you name from a collection of texts with GLiNER, with no training, in several parallel CPU tasks, and aggregates them with SQL.
+compute_type: cpu-4
+
+inputs:
+  model:
+    description: Hub repo id of the GLiNER model.
+    default: urchade/gliner_small-v2.1
+  texts:
+    description: Parquet file or glob of the texts, as a DuckDB path.
+    default: hf://datasets/abisee/cnn_dailymail/3.0.0/test-00000-of-00001.parquet
+  text_column:
+    description: Column holding each text.
+    default: article
+  limit:
+    description: Texts to read.
+    default: "200"
+  max_characters:
+    description: Characters of each text that are read; GLiNER reads a few hundred words at a time.
+    default: "1500"
+  labels:
+    description: Entity types to find, as plain words, separated by commas.
+    default: person,organization,location,date
+  shards:
+    description: Extraction shards, as a JSON array; one CPU task runs per element.
+    default: '["0", "1", "2", "3"]'
+  examples_ref:
+    description: Branch, tag or commit of swaleio/examples whose scripts run.
+    default: main
+  hub_repo:
+    description: Hub dataset repo to upload the entities to, as namespace/name. Leave empty to keep them on the workspace only.
+    default: ""
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch_scripts:
+        name: Fetch the example scripts
+        uses: swaleio/python-3-13
+        args:
+          script: |
+            import io, os, tarfile, urllib.request
+
+            ref = "${{inputs.examples_ref}}"
+            url = f"https://codeload.github.com/swaleio/examples/tar.gz/{ref}"
+            with urllib.request.urlopen(url) as response:
+                archive = tarfile.open(fileobj=io.BytesIO(response.read()))
+            members = []
+            for member in archive.getmembers():
+                member.name = member.name.partition("/")[2]
+                if member.name:
+                    members.append(member)
+            archive.extractall(os.path.join(os.environ["WORKFLOW_STORAGE"], "examples"), members=members, filter="data")
+            print(f"fetched swaleio/examples at {ref}")
+
+      fetch_model:
+        name: Fetch the model
+        uses: swaleio/hf-download
+        args:
+          repo: ${{inputs.model}}
+          dest: ${{env.WORKFLOW_STORAGE}}/model
+          token: ${{secrets.hf_token}}
+
+      prepare:
+        name: Prepare the texts
+        uses: swaleio/duckdb
+        args:
+          sql: |
+            COPY (SELECT row_number() OVER () - 1 AS id, left("${{inputs.text_column}}", ${{inputs.max_characters}}) AS text
+                  FROM (SELECT * FROM '${{inputs.texts}}' LIMIT ${{inputs.limit}}))
+              TO '${{env.WORKFLOW_STORAGE}}/texts.parquet' (FORMAT parquet);
+            SELECT count(*) AS texts FROM '${{env.WORKFLOW_STORAGE}}/texts.parquet';
+
+      each_shard:
+        name: Extract from each shard
+        start_on:
+          - fetch_scripts
+          - fetch_model
+          - prepare
+        for_each:
+          items: ${{inputs.shards}}
+          block: extract_shard
+
+      aggregate:
+        name: Aggregate the entities
+        uses: swaleio/duckdb
+        start_on:
+          - each_shard
+        args:
+          sql: |
+            CREATE TABLE entities AS
+              SELECT * FROM read_json('${{env.WORKFLOW_STORAGE}}/entities/*.jsonl',
+                                      columns = {'id': 'BIGINT', 'text': 'VARCHAR', 'label': 'VARCHAR',
+                                                 'score': 'DOUBLE', 'start': 'BIGINT', 'end': 'BIGINT'});
+            COPY entities TO '${{env.WORKFLOW_STORAGE}}/entities.parquet' (FORMAT parquet);
+            SELECT label, count(*) AS mentions, count(DISTINCT text) AS distinct_entities FROM entities GROUP BY label ORDER BY mentions DESC;
+            SELECT label, text, mentions, texts FROM (
+              SELECT label, text, count(*) AS mentions, count(DISTINCT id) AS texts
+              FROM entities GROUP BY label, text)
+              QUALIFY row_number() OVER (PARTITION BY label ORDER BY mentions DESC) <= 5
+              ORDER BY label, mentions DESC;
+
+      publish:
+        name: Upload when asked
+        start_on:
+          - aggregate
+        if:
+          condition: ${{inputs.hub_repo}}
+          true: upload
+
+  extract_shard:
+    tasks:
+      extract:
+        name: Extract entities
+        uses: swaleio/python-3-13
+        args:
+          script: |
+            import json, os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            examples = f"{storage}/examples"
+            shards = len(json.loads("""${{inputs.shards}}"""))
+            os.makedirs(f"{storage}/entities", exist_ok=True)
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
+                            "-r", f"{examples}/requirements/cpu-gliner.txt"], check=True)
+            subprocess.run([sys.executable, f"{examples}/workflows/entity-extraction/extract.py",
+                            "--model", f"{storage}/model", "--texts", f"{storage}/texts.parquet",
+                            "--shard", "${{tasks.each_shard.for_each.index}}", "--shards", str(shards),
+                            "--labels", "${{inputs.labels}}",
+                            "--output", f"{storage}/entities/${{tasks.each_shard.for_each.index}}.jsonl"],
+                           env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
+
+  upload:
+    tasks:
+      upload_entities:
+        name: Upload to the Hub
+        uses: swaleio/hf-upload
+        args:
+          repo: ${{inputs.hub_repo}}
+          repo_type: dataset
+          source: ${{env.WORKFLOW_STORAGE}}/entities.parquet
+          path_in_repo: data/train.parquet
+          token: ${{secrets.hf_token}}

@@ -1,0 +1,128 @@
+name: LLM as a judge
+description: Answers a set of prompts with one model, has a stronger judge model score every answer from 1 to 10, and summarises the scores.
+compute_type: cpu-4
+
+inputs:
+  model:
+    description: Hub repo id of the model whose answers are judged.
+    default: Qwen/Qwen2.5-1.5B-Instruct
+  judge:
+    description: Hub repo id of the judge model.
+    default: Qwen/Qwen3-8B
+  prompts:
+    description: Parquet file or glob holding the prompts, as a DuckDB path.
+    default: hf://datasets/HuggingFaceH4/ultrafeedback_binarized/data/test_prefs-*.parquet
+  prompt_column:
+    description: Column holding each prompt.
+    default: prompt
+  limit:
+    description: Number of prompts.
+    default: "300"
+  max_tokens:
+    description: Longest answer, in tokens.
+    default: "1024"
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch_model:
+        name: Fetch model
+        uses: swaleio/hf-download
+        args:
+          repo: ${{inputs.model}}
+          dest: ${{env.WORKFLOW_STORAGE}}/model
+          token: ${{secrets.hf_token}}
+
+      fetch_judge:
+        name: Fetch judge
+        uses: swaleio/hf-download
+        args:
+          repo: ${{inputs.judge}}
+          dest: ${{env.WORKFLOW_STORAGE}}/judge
+          token: ${{secrets.hf_token}}
+
+      requests:
+        name: Write answer requests
+        uses: swaleio/duckdb
+        args:
+          sql: |
+            CREATE TABLE prompts AS
+              SELECT 'p-' || lpad((row_number() OVER () - 1)::VARCHAR, 6, '0') AS custom_id,
+                     "${{inputs.prompt_column}}" AS prompt
+              FROM (SELECT * FROM '${{inputs.prompts}}' LIMIT ${{inputs.limit}});
+            COPY prompts TO '${{env.WORKFLOW_STORAGE}}/prompts.parquet' (FORMAT parquet);
+            COPY (
+              SELECT custom_id, 'POST' AS method, '/v1/chat/completions' AS url,
+                     {'model': '${{env.WORKFLOW_STORAGE}}/model',
+                      'messages': [{'role': 'user', 'content': prompt}],
+                      'max_tokens': ${{inputs.max_tokens}}} AS body
+              FROM prompts
+            ) TO '${{env.WORKFLOW_STORAGE}}/answer-requests.jsonl' (FORMAT json);
+
+      answer:
+        name: Answer
+        uses: swaleio/vllm-batch
+        compute_type: a100-1
+        start_on:
+          - fetch_model
+          - requests
+        args:
+          model: ${{env.WORKFLOW_STORAGE}}/model
+          input_file: ${{env.WORKFLOW_STORAGE}}/answer-requests.jsonl
+          output_file: ${{env.WORKFLOW_STORAGE}}/answers.jsonl
+
+      judge_requests:
+        name: Write judge requests
+        uses: swaleio/duckdb
+        start_on:
+          - answer
+        args:
+          sql: |
+            CREATE TABLE answers AS
+              SELECT p.*, r.response.body.choices[1].message.content AS answer
+              FROM '${{env.WORKFLOW_STORAGE}}/prompts.parquet' p
+              JOIN read_json('${{env.WORKFLOW_STORAGE}}/answers.jsonl') r USING (custom_id);
+            COPY answers TO '${{env.WORKFLOW_STORAGE}}/answers.parquet' (FORMAT parquet);
+            COPY (
+              SELECT custom_id, 'POST' AS method, '/v1/chat/completions' AS url,
+                     {'model': '${{env.WORKFLOW_STORAGE}}/judge',
+                      'messages': [
+                        {'role': 'system', 'content': 'You grade answers. Rate how helpful, correct and clear the answer is for the request, from 1 (useless) to 10 (excellent). Reply with the number only.'},
+                        {'role': 'user', 'content': '[Request]\n' || prompt || '\n\n[Answer]\n' || answer}],
+                      'max_tokens': 4, 'temperature': 0,
+                      'chat_template_kwargs': {'enable_thinking': false},
+                      'structured_outputs': {'choice': ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']}} AS body
+              FROM answers
+            ) TO '${{env.WORKFLOW_STORAGE}}/judge-requests.jsonl' (FORMAT json);
+
+      judge:
+        name: Judge
+        uses: swaleio/vllm-batch
+        compute_type: a100-1
+        start_on:
+          - fetch_judge
+          - judge_requests
+        args:
+          model: ${{env.WORKFLOW_STORAGE}}/judge
+          input_file: ${{env.WORKFLOW_STORAGE}}/judge-requests.jsonl
+          output_file: ${{env.WORKFLOW_STORAGE}}/scores.jsonl
+
+      summarise:
+        name: Summarise scores
+        uses: swaleio/duckdb
+        start_on:
+          - judge
+        args:
+          sql: |
+            CREATE TABLE scored AS
+              SELECT a.*, trim(s.response.body.choices[1].message.content)::INT AS score
+              FROM '${{env.WORKFLOW_STORAGE}}/answers.parquet' a
+              JOIN read_json('${{env.WORKFLOW_STORAGE}}/scores.jsonl') s USING (custom_id);
+            COPY scored TO '${{env.WORKFLOW_STORAGE}}/scored.parquet' (FORMAT parquet);
+            SELECT count(*) AS answers, round(avg(score), 2) AS mean_score,
+                   median(score) AS median_score, sum((score >= 8)::INT) AS scored_8_or_more
+              FROM scored;
+            SELECT score, count(*) AS answers, repeat('#', count(*)::INT) AS bar
+              FROM scored GROUP BY score ORDER BY score;

@@ -1,0 +1,110 @@
+name: Train a reward model
+description: Trains a reward model on preference pairs with TRL, then measures how often it scores the preferred answer higher on held-out pairs.
+compute_type: cpu-4
+
+inputs:
+  model:
+    description: Hub repo id of the model the reward model starts from. All of its weights are trained.
+    default: Qwen/Qwen2.5-0.5B-Instruct
+  train_split:
+    description: Preference pairs to train on, from HuggingFaceH4/ultrafeedback_binarized.
+    default: train_prefs[:20000]
+  eval_pairs:
+    description: Number of held-out pairs to score.
+    default: "1000"
+  hub_repo:
+    description: Hub model repo to upload the reward model to, as namespace/name. Leave empty to keep it on the workspace only.
+    default: ""
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      write_config:
+        name: Write training config
+        uses: swaleio/bash
+        args:
+          script: |
+            cat > "$WORKFLOW_STORAGE/reward.yaml" <<EOF
+            model_name_or_path: ${{inputs.model}}
+            datasets:
+              - path: HuggingFaceH4/ultrafeedback_binarized
+                split: ${{inputs.train_split}}
+                columns: [chosen, rejected]
+            learning_rate: 1.0e-5
+            num_train_epochs: 1
+            per_device_train_batch_size: 8
+            gradient_accumulation_steps: 2
+            max_length: 1024
+            bf16: true
+            report_to: none
+            save_strategy: "no"
+            output_dir: $WORKFLOW_STORAGE/reward-model
+            EOF
+
+      train:
+        name: Train the reward model
+        uses: swaleio/trl-reward
+        compute_type: a100-1
+        start_on:
+          - write_config
+        args:
+          config: ${{env.WORKFLOW_STORAGE}}/reward.yaml
+          token: ${{secrets.hf_token}}
+
+      score:
+        name: Score held-out pairs
+        uses: swaleio/transformers
+        compute_type: a100-1
+        start_on:
+          - train
+        args:
+          script: |
+            import json, os
+            import torch
+            from datasets import load_dataset
+            from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            path = f"{storage}/reward-model"
+            tokenizer = AutoTokenizer.from_pretrained(path)
+            model = AutoModelForSequenceClassification.from_pretrained(path, dtype=torch.bfloat16).cuda().eval()
+            pairs = load_dataset("HuggingFaceH4/ultrafeedback_binarized", split="test_prefs[:${{inputs.eval_pairs}}]")
+
+            @torch.no_grad()
+            def reward(messages):
+                text = tokenizer.apply_chat_template(messages, tokenize=False)
+                ids = tokenizer(text, return_tensors="pt", truncation=True, max_length=1024).to("cuda")
+                return model(**ids).logits[0, 0].item()
+
+            rows = []
+            for pair in pairs:
+                chosen, rejected = reward(pair["chosen"]), reward(pair["rejected"])
+                rows.append({"prompt_id": pair["prompt_id"], "chosen": chosen, "rejected": rejected})
+            correct = sum(r["chosen"] > r["rejected"] for r in rows)
+            metrics = {"pairs": len(rows), "accuracy": round(correct / len(rows), 4),
+                       "mean_margin": round(sum(r["chosen"] - r["rejected"] for r in rows) / len(rows), 4)}
+            with open(f"{storage}/reward-scores.jsonl", "w") as f:
+                f.writelines(json.dumps(r) + "\n" for r in rows)
+            with open(f"{storage}/reward-metrics.json", "w") as f:
+                json.dump(metrics, f, indent=2)
+            print(json.dumps(metrics))
+
+      publish:
+        name: Upload when asked
+        start_on:
+          - score
+        if:
+          condition: ${{inputs.hub_repo}}
+          true: upload
+
+  upload:
+    tasks:
+      upload_model:
+        name: Upload to the Hub
+        uses: swaleio/hf-upload
+        args:
+          repo: ${{inputs.hub_repo}}
+          source: ${{env.WORKFLOW_STORAGE}}/reward-model
+          token: ${{secrets.hf_token}}

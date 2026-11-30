@@ -1,0 +1,36 @@
+name: Check workflows
+
+# Checks every example workflow against the task definitions on the catalog's
+# main branch: keys, compute types, the inputs each task passes, and that every
+# script compiles.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check workflows against the catalog
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+
+      - name: Check out the task-definition catalog
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          repository: swaleio/task-definitions
+          path: catalog
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Install the checker's dependencies
+        run: python -m pip install -r tools/requirements.txt
+
+      - name: Check workflows
+        run: python tools/check_workflows.py --catalog catalog

@@ -1,0 +1,4 @@
+# What the SetFit GPU steps install, with pip --no-deps, on top of
+# gpu-sentence-transformers.txt.
+setfit==1.2.0
+evaluate==0.4.6

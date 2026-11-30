@@ -1,0 +1,146 @@
+"""Checks every example workflow against the Swale task-definition catalog.
+
+  python tools/check_workflows.py --catalog <path to a checkout of swaleio/task-definitions>
+
+For each workflows/<name>/workflow.yaml it checks that the file parses, uses only
+the keys the workflow syntax allows, names compute types Swale offers, and that
+every task names a catalog definition without a version, passes only inputs that
+definition declares and every input it requires, and runs a definition that needs
+a GPU on a GPU compute type and a CPU definition on a CPU one. Every Python script
+must compile, and every workflow directory needs a README.md.
+"""
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+import yaml
+
+COMPUTE_TYPES = {"cpu-2", "cpu-4", "cpu-16", "a100-1", "h100-1"}
+GPU_TYPES = {"a100-1", "h100-1"}
+WORKFLOW_KEYS = {"name", "description", "compute_type", "inputs", "blocks", "entry_point"}
+TASK_KEYS = {"name", "uses", "compute_type", "start_on", "terminate_on", "args", "image_credentials", "if", "for_each"}
+NAME_RE = re.compile(r"^[A-Za-z0-9 ._-]{1,100}$")
+EXPR_RE = re.compile(r"\$\{\{\s*(.*?)\s*\}\}")
+
+
+def load_definition(catalog, name):
+    path = Path(catalog) / "tasks" / name / "task.md"
+    if not path.is_file():
+        return None
+    text = path.read_text(encoding="utf-8")
+    front = yaml.safe_load(text.split("---", 2)[1])
+    compute = re.search(r"## Compute\s+\*\*(GPU required|GPU recommended|CPU)\.\*\*", text)
+    front["_compute"] = compute.group(1) if compute else None
+    return front
+
+
+def check_workflow(path, catalog):
+    errors = []
+    try:
+        wf = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as e:
+        return [f"does not parse: {e}"]
+    unknown = set(wf) - WORKFLOW_KEYS
+    if unknown:
+        errors.append(f"unknown top-level keys {sorted(unknown)}")
+    if not NAME_RE.match(str(wf.get("name", ""))):
+        errors.append(f"name {wf.get('name')!r} must be 1-100 letters, numbers, spaces, '.', '_' or '-'")
+    default_compute = wf.get("compute_type")
+    if default_compute not in COMPUTE_TYPES:
+        errors.append(f"compute_type {default_compute!r} is not one Swale offers")
+    inputs = wf.get("inputs") or {}
+    blocks = wf.get("blocks") or {}
+    if wf.get("entry_point", "main") not in blocks:
+        errors.append(f"entry_point {wf.get('entry_point', 'main')!r} names no block")
+    all_tasks = {}
+    for block_name, block in blocks.items():
+        for key, task in (block.get("tasks") or {}).items():
+            if key in all_tasks:
+                errors.append(f"task key {key!r} is used twice")
+            all_tasks[key] = (block_name, task)
+    for key, (block_name, task) in all_tasks.items():
+        where = f"task {key!r}"
+        unknown = set(task) - TASK_KEYS
+        if unknown:
+            errors.append(f"{where}: unknown keys {sorted(unknown)}")
+        if not task.get("name"):
+            errors.append(f"{where}: has no name")
+        block_tasks = blocks[block_name]["tasks"]
+        for dep_kind in ("start_on", "terminate_on"):
+            for dep in task.get(dep_kind) or []:
+                if dep not in block_tasks or dep == key:
+                    errors.append(f"{where}: {dep_kind} names {dep!r}, which is not another task of its block")
+        compute = task.get("compute_type") or default_compute
+        if compute not in COMPUTE_TYPES:
+            errors.append(f"{where}: compute_type {compute!r} is not one Swale offers")
+        if "if" in task or "for_each" in task:
+            control = task.get("if") or task.get("for_each")
+            # YAML 1.1 reads the keys true and false as booleans.
+            branches = {str(k).lower(): v for k, v in control.items()}
+            targets = [branches.get("true"), branches.get("false")] if "if" in task else [control.get("block")]
+            for target in filter(None, targets):
+                if target not in blocks:
+                    errors.append(f"{where}: names block {target!r}, which does not exist")
+            continue
+        uses = str(task.get("uses", ""))
+        m = re.match(r"^swaleio/([A-Za-z0-9_-]+)$", uses)
+        if not m:
+            errors.append(f"{where}: uses {uses!r} must be swaleio/<definition> without a version")
+            continue
+        definition = load_definition(catalog, m.group(1))
+        if definition is None:
+            errors.append(f"{where}: no catalog definition {m.group(1)!r}")
+            continue
+        declared = definition.get("inputs") or {}
+        args = task.get("args") or {}
+        for arg in args:
+            if arg not in declared:
+                errors.append(f"{where}: passes {arg!r}, which {uses} does not declare")
+        for name, spec in declared.items():
+            spec = spec or {}
+            if spec.get("required") and not str(spec.get("default", "")).strip() and name not in args:
+                errors.append(f"{where}: does not pass {name!r}, which {uses} requires")
+        level = definition["_compute"]
+        if level == "GPU required" and compute not in GPU_TYPES:
+            errors.append(f"{where}: {uses} needs a GPU but runs on {compute}")
+        if level == "CPU" and compute in GPU_TYPES:
+            errors.append(f"{where}: {uses} runs on the CPU but holds {compute}")
+    for expr in EXPR_RE.findall(path.read_text(encoding="utf-8")):
+        for ref in re.findall(r"\binputs\.([A-Za-z0-9_-]+)", expr):
+            if ref not in inputs:
+                errors.append(f"expression {expr!r} reads undeclared input {ref!r}")
+        for ref in re.findall(r"\btasks\.([A-Za-z0-9_-]+)\.", expr):
+            if ref not in all_tasks:
+                errors.append(f"expression {expr!r} reads unknown task {ref!r}")
+    return errors
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--catalog", required=True, help="checkout of swaleio/task-definitions")
+    args = p.parse_args()
+    root = Path(__file__).resolve().parent.parent
+    failures = 0
+    workflows = sorted((root / "workflows").glob("*/workflow.yaml"))
+    for path in workflows:
+        rel = path.relative_to(root)
+        for error in check_workflow(path, args.catalog):
+            print(f"::error file={rel}::{error}")
+            failures += 1
+        if not (path.parent / "README.md").is_file():
+            print(f"::error file={rel}::{path.parent.relative_to(root)} has no README.md")
+            failures += 1
+    for script in sorted((root / "workflows").rglob("*.py")):
+        try:
+            compile(script.read_text(encoding="utf-8"), str(script), "exec")
+        except SyntaxError as e:
+            print(f"::error file={script.relative_to(root)},line={e.lineno}::{e.msg}")
+            failures += 1
+    print(f"{len(workflows)} workflow(s) checked, {failures} problem(s).")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

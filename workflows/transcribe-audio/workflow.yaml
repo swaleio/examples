@@ -1,0 +1,79 @@
+name: Transcribe audio
+description: Transcribes a list of audio or video files with whisper.cpp, one task per file, into text and subtitles, and collects the transcripts into one Parquet file.
+compute_type: cpu-4
+
+inputs:
+  media_urls:
+    description: The audio or video files, as a JSON array of URLs or workspace paths; anything FFmpeg reads.
+    default: '["https://archive.org/download/spc140_1502_librivox/spc140_blackvulture_wt_64kb.mp3", "https://archive.org/download/spc140_1502_librivox/spc140_gethsemane_db_64kb.mp3", "https://archive.org/download/spc140_1502_librivox/spc140_fromonewhostays_ss_64kb.mp3"]'
+  whisper_model:
+    description: File name of the whisper.cpp model in ggerganov/whisper.cpp on the Hub.
+    default: ggml-large-v3-turbo-q5_0.bin
+  language:
+    description: Spoken language as a two-letter code, or auto.
+    default: auto
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch_model:
+        name: Fetch whisper model
+        uses: swaleio/hf-download
+        args:
+          repo: ggerganov/whisper.cpp
+          include: ${{inputs.whisper_model}}
+          dest: ${{env.WORKFLOW_STORAGE}}/whisper
+
+      each_file:
+        name: Transcribe each file
+        start_on:
+          - fetch_model
+        for_each:
+          items: ${{inputs.media_urls}}
+          block: transcribe_one
+
+      collect:
+        name: Collect transcripts
+        uses: swaleio/duckdb
+        start_on:
+          - each_file
+        args:
+          sql: |
+            CREATE TABLE transcripts AS
+              WITH sources AS (
+                SELECT unnest(from_json($$${{inputs.media_urls}}$$, '["VARCHAR"]')) AS source,
+                       generate_subscripts(from_json($$${{inputs.media_urls}}$$, '["VARCHAR"]'), 1) - 1 AS item)
+              SELECT s.source, txt.content AS text, srt.content AS srt
+              FROM sources s
+              JOIN read_text('${{env.WORKFLOW_STORAGE}}/transcripts/*.txt') txt
+                ON regexp_extract(txt.filename, '(\d+)\.txt$', 1)::INT = s.item
+              JOIN read_text('${{env.WORKFLOW_STORAGE}}/transcripts/*.srt') srt
+                ON regexp_extract(srt.filename, '(\d+)\.srt$', 1)::INT = s.item
+              ORDER BY s.item;
+            SELECT source, left(trim(text), 80) AS beginning FROM transcripts;
+            COPY transcripts TO '${{env.WORKFLOW_STORAGE}}/transcripts.parquet' (FORMAT parquet);
+
+  transcribe_one:
+    tasks:
+      to_wav:
+        name: Convert to 16 kHz WAV
+        uses: swaleio/ffmpeg
+        args:
+          script: |
+            set -euo pipefail
+            mkdir -p "$WORKFLOW_STORAGE/wav" "$WORKFLOW_STORAGE/transcripts"
+            ffmpeg -hide_banner -loglevel error -i "${{tasks.each_file.for_each.item}}" \
+              -vn -ac 1 -ar 16000 -c:a pcm_s16le "$WORKFLOW_STORAGE/wav/${{tasks.each_file.for_each.index}}.wav"
+      transcribe:
+        name: Transcribe
+        uses: swaleio/whisper-cpp
+        compute_type: a100-1
+        start_on:
+          - to_wav
+        args:
+          model: ${{env.WORKFLOW_STORAGE}}/whisper/${{inputs.whisper_model}}
+          audio: ${{env.WORKFLOW_STORAGE}}/wav/${{tasks.each_file.for_each.index}}.wav
+          output_prefix: ${{env.WORKFLOW_STORAGE}}/transcripts/${{tasks.each_file.for_each.index}}
+          language: ${{inputs.language}}

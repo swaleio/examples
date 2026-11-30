@@ -1,0 +1,172 @@
+name: Translation
+description: Fine-tunes a translation model on sentence pairs, with tokenizing on a CPU, training and generation on a GPU, and BLEU and chrF computed on a CPU.
+compute_type: cpu-4
+
+inputs:
+  model:
+    description: Hub repo id of the sequence-to-sequence model to fine-tune.
+    default: Helsinki-NLP/opus-mt-de-en
+  pairs:
+    description: JSON Lines or Parquet file of sentence pairs, as a DuckDB path.
+    default: hf://datasets/google/wmt24pp/en-de_DE.jsonl
+  source_column:
+    description: Column holding the sentence to translate.
+    default: target
+  target_column:
+    description: Column holding its reference translation.
+    default: source
+  eval_rows:
+    description: Pairs held out for evaluation; the rest train.
+    default: "160"
+  prefix:
+    description: Text put before every source, as the model expects.
+    default: ""
+  epochs:
+    description: Training epochs.
+    default: "3"
+  examples_ref:
+    description: Branch, tag or commit of swaleio/examples whose scripts run.
+    default: main
+  hub_repo:
+    description: Hub model repo to upload the fine-tuned model to, as namespace/name. Leave empty to keep it on the workspace only.
+    default: ""
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch_scripts:
+        name: Fetch the example scripts
+        uses: swaleio/python-3-13
+        args:
+          script: |
+            import io, os, tarfile, urllib.request
+
+            ref = "${{inputs.examples_ref}}"
+            url = f"https://codeload.github.com/swaleio/examples/tar.gz/{ref}"
+            with urllib.request.urlopen(url) as response:
+                archive = tarfile.open(fileobj=io.BytesIO(response.read()))
+            members = []
+            for member in archive.getmembers():
+                member.name = member.name.partition("/")[2]
+                if member.name:
+                    members.append(member)
+            archive.extractall(os.path.join(os.environ["WORKFLOW_STORAGE"], "examples"), members=members, filter="data")
+            print(f"fetched swaleio/examples at {ref}")
+
+      fetch_model:
+        name: Fetch the model
+        uses: swaleio/hf-download
+        args:
+          repo: ${{inputs.model}}
+          dest: ${{env.WORKFLOW_STORAGE}}/base-model
+          token: ${{secrets.hf_token}}
+
+      prepare:
+        name: Prepare the splits
+        uses: swaleio/duckdb
+        args:
+          sql: |
+            -- WMT24++ translates English into German; this workflow trains German to English,
+            -- so the German target is the source here. Pairs flagged as bad sources are left out.
+            CREATE TABLE pairs AS
+              SELECT "${{inputs.source_column}}" AS source, "${{inputs.target_column}}" AS target,
+                     row_number() OVER (ORDER BY hash(document_id, segment_id)) AS n
+              FROM '${{inputs.pairs}}' WHERE NOT is_bad_source;
+            COPY (SELECT source, target FROM pairs WHERE n > ${{inputs.eval_rows}})
+              TO '${{env.WORKFLOW_STORAGE}}/train.parquet' (FORMAT parquet);
+            COPY (SELECT source, target FROM pairs WHERE n <= ${{inputs.eval_rows}})
+              TO '${{env.WORKFLOW_STORAGE}}/eval.parquet' (FORMAT parquet);
+            SELECT (SELECT count(*) FROM '${{env.WORKFLOW_STORAGE}}/train.parquet') AS train_pairs,
+                   (SELECT count(*) FROM '${{env.WORKFLOW_STORAGE}}/eval.parquet') AS eval_pairs;
+
+      tokenize:
+        name: Tokenize
+        uses: swaleio/python-3-13
+        start_on:
+          - fetch_scripts
+          - fetch_model
+          - prepare
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            examples = f"{storage}/examples"
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
+                            "-r", f"{examples}/requirements/cpu-tokenize.txt"], check=True)
+            subprocess.run([sys.executable, f"{examples}/workflows/summarization/preprocess.py",
+                            "--model", f"{storage}/base-model", "--prefix", "${{inputs.prefix}}",
+                            "--source-max-length", "256", "--target-max-length", "256",
+                            "--train", f"{storage}/train.parquet", "--eval", f"{storage}/eval.parquet",
+                            "--output", f"{storage}/tokenized"],
+                           env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
+
+      train:
+        name: Train
+        uses: swaleio/transformers
+        compute_type: a100-1
+        start_on:
+          - tokenize
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/summarization/train.py",
+                            "--model", f"{storage}/base-model", "--data", f"{storage}/tokenized",
+                            "--epochs", "${{inputs.epochs}}", "--learning-rate", "2e-5",
+                            "--output", f"{storage}/model"], check=True)
+
+      generate:
+        name: Generate for the eval split
+        uses: swaleio/transformers
+        compute_type: a100-1
+        start_on:
+          - train
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/summarization/generate.py",
+                            "--model", f"{storage}/model", "--eval", f"{storage}/eval.parquet",
+                            "--prefix", "${{inputs.prefix}}", "--source-max-length", "256",
+                            "--max-new-tokens", "256", "--output", f"{storage}/predictions.parquet"], check=True)
+
+      score:
+        name: Score
+        uses: swaleio/python-3-13
+        start_on:
+          - generate
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            examples = f"{storage}/examples"
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
+                            "-r", f"{examples}/requirements/cpu-score-bleu.txt"], check=True)
+            subprocess.run([sys.executable, f"{examples}/workflows/summarization/score.py",
+                            "--predictions", f"{storage}/predictions.parquet", "--metric", "bleu",
+                            "--output", f"{storage}/metrics.json"],
+                           env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
+
+      publish:
+        name: Upload when asked
+        start_on:
+          - score
+        if:
+          condition: ${{inputs.hub_repo}}
+          true: upload
+
+  upload:
+    tasks:
+      upload_model:
+        name: Upload to the Hub
+        uses: swaleio/hf-upload
+        args:
+          repo: ${{inputs.hub_repo}}
+          source: ${{env.WORKFLOW_STORAGE}}/model
+          token: ${{secrets.hf_token}}

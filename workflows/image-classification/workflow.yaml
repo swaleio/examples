@@ -1,0 +1,174 @@
+name: Image classification
+description: Fine-tunes a vision transformer to classify images, with image checks and resizing on a CPU, training and prediction on a GPU, and accuracy and macro F1 computed in SQL.
+compute_type: cpu-4
+
+inputs:
+  model:
+    description: Hub repo id of the image model to fine-tune.
+    default: google/vit-base-patch16-224-in21k
+  train_data:
+    description: Parquet file or glob of training images with a Hugging Face Image column, as a DuckDB path.
+    default: hf://datasets/AI-Lab-Makerere/beans/data/train-00000-of-00001.parquet
+  eval_data:
+    description: Parquet file or glob of evaluation images, as a DuckDB path.
+    default: hf://datasets/AI-Lab-Makerere/beans/data/validation-00000-of-00001.parquet
+  image_column:
+    description: Image column, a struct holding the encoded image in its bytes field.
+    default: image
+  label_column:
+    description: Column holding the label, as a number from 0.
+    default: labels
+  labels:
+    description: Label names, separated by commas, in label-number order.
+    default: angular_leaf_spot,bean_rust,healthy
+  epochs:
+    description: Training epochs.
+    default: "5"
+  examples_ref:
+    description: Branch, tag or commit of swaleio/examples whose scripts run.
+    default: main
+  hub_repo:
+    description: Hub model repo to upload the fine-tuned model to, as namespace/name. Leave empty to keep it on the workspace only.
+    default: ""
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch_scripts:
+        name: Fetch the example scripts
+        uses: swaleio/python-3-13
+        args:
+          script: |
+            import io, os, tarfile, urllib.request
+
+            ref = "${{inputs.examples_ref}}"
+            url = f"https://codeload.github.com/swaleio/examples/tar.gz/{ref}"
+            with urllib.request.urlopen(url) as response:
+                archive = tarfile.open(fileobj=io.BytesIO(response.read()))
+            members = []
+            for member in archive.getmembers():
+                member.name = member.name.partition("/")[2]
+                if member.name:
+                    members.append(member)
+            archive.extractall(os.path.join(os.environ["WORKFLOW_STORAGE"], "examples"), members=members, filter="data")
+            print(f"fetched swaleio/examples at {ref}")
+
+      fetch_model:
+        name: Fetch the model
+        uses: swaleio/hf-download
+        args:
+          repo: ${{inputs.model}}
+          dest: ${{env.WORKFLOW_STORAGE}}/base-model
+          token: ${{secrets.hf_token}}
+
+      prepare:
+        name: Prepare the splits
+        uses: swaleio/duckdb
+        args:
+          sql: |
+            COPY (SELECT {'bytes': "${{inputs.image_column}}".bytes} AS image, "${{inputs.label_column}}"::BIGINT AS label
+                  FROM '${{inputs.train_data}}')
+              TO '${{env.WORKFLOW_STORAGE}}/train.parquet' (FORMAT parquet);
+            COPY (SELECT {'bytes': "${{inputs.image_column}}".bytes} AS image, "${{inputs.label_column}}"::BIGINT AS label
+                  FROM '${{inputs.eval_data}}')
+              TO '${{env.WORKFLOW_STORAGE}}/eval.parquet' (FORMAT parquet);
+            SELECT 'train' AS split, label, count(*) AS images FROM '${{env.WORKFLOW_STORAGE}}/train.parquet' GROUP BY ALL
+            UNION ALL
+            SELECT 'eval', label, count(*) FROM '${{env.WORKFLOW_STORAGE}}/eval.parquet' GROUP BY ALL
+            ORDER BY split DESC, label;
+
+      check_images:
+        name: Check, resize and normalise the images
+        uses: swaleio/python-3-13
+        start_on:
+          - fetch_scripts
+          - fetch_model
+          - prepare
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            examples = f"{storage}/examples"
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
+                            "-r", f"{examples}/requirements/cpu-images.txt"], check=True)
+            subprocess.run([sys.executable, f"{examples}/workflows/image-classification/preprocess.py",
+                            "--model", f"{storage}/base-model", "--label-type", "int",
+                            "--train", f"{storage}/train.parquet", "--eval", f"{storage}/eval.parquet",
+                            "--output", f"{storage}/prepared"],
+                           env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
+
+      train:
+        name: Train
+        uses: swaleio/transformers
+        compute_type: a100-1
+        start_on:
+          - check_images
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/image-classification/train.py",
+                            "--model", f"{storage}/base-model", "--data", f"{storage}/prepared",
+                            "--labels", "${{inputs.labels}}", "--epochs", "${{inputs.epochs}}",
+                            "--output", f"{storage}/model"], check=True)
+
+      predict:
+        name: Predict the eval split
+        uses: swaleio/transformers
+        compute_type: a100-1
+        start_on:
+          - train
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/image-classification/predict.py",
+                            "--model", f"{storage}/model", "--data", f"{storage}/prepared/eval",
+                            "--output", f"{storage}/predictions.parquet"], check=True)
+
+      score:
+        name: Score
+        uses: swaleio/duckdb
+        start_on:
+          - predict
+        args:
+          sql: |
+            CREATE TABLE predictions AS SELECT * FROM '${{env.WORKFLOW_STORAGE}}/predictions.parquet';
+            CREATE TABLE per_class AS
+              WITH classes AS (SELECT DISTINCT label AS class FROM predictions)
+              SELECT string_split($$${{inputs.labels}}$$, ',')[class + 1] AS label,
+                     sum((p.label = class AND p.prediction = class)::INT) AS tp,
+                     sum((p.label <> class AND p.prediction = class)::INT) AS fp,
+                     sum((p.label = class AND p.prediction <> class)::INT) AS fn
+              FROM classes, predictions p GROUP BY class ORDER BY class;
+            SELECT label, tp + fn AS rows,
+                   round(CASE WHEN 2 * tp + fp + fn = 0 THEN 0 ELSE 2.0 * tp / (2 * tp + fp + fn) END, 4) AS f1
+              FROM per_class;
+            COPY (SELECT (SELECT count(*) FROM predictions) AS rows,
+                         (SELECT round(avg((label = prediction)::INT), 4) FROM predictions) AS accuracy,
+                         (SELECT round(avg(CASE WHEN 2 * tp + fp + fn = 0 THEN 0 ELSE 2.0 * tp / (2 * tp + fp + fn) END), 4) FROM per_class) AS macro_f1)
+              TO '${{env.WORKFLOW_STORAGE}}/metrics.json' (FORMAT json);
+            SELECT * FROM '${{env.WORKFLOW_STORAGE}}/metrics.json';
+
+      publish:
+        name: Upload when asked
+        start_on:
+          - score
+        if:
+          condition: ${{inputs.hub_repo}}
+          true: upload
+
+  upload:
+    tasks:
+      upload_model:
+        name: Upload to the Hub
+        uses: swaleio/hf-upload
+        args:
+          repo: ${{inputs.hub_repo}}
+          source: ${{env.WORKFLOW_STORAGE}}/model
+          token: ${{secrets.hf_token}}

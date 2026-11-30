@@ -1,0 +1,177 @@
+name: Object detection
+description: Fine-tunes an object detector on annotated images, with an annotation check and COCO conversion on a CPU, training and detection on a GPU, and COCO mean average precision and sample drawings on a CPU.
+compute_type: cpu-4
+
+inputs:
+  model:
+    description: Hub repo id of the object detector to fine-tune.
+    default: PekingU/rtdetr_v2_r18vd
+  train_data:
+    description: Parquet file or glob of training images, with image_id, image and objects (bbox, category) columns, as a DuckDB path.
+    default: hf://datasets/keremberke/construction-safety-object-detection@~parquet/full/train/*.parquet
+  eval_data:
+    description: Parquet file or glob of evaluation images, as a DuckDB path.
+    default: hf://datasets/keremberke/construction-safety-object-detection@~parquet/full/validation/*.parquet
+  categories:
+    description: Category names, separated by commas, in category-number order.
+    default: barricade,dumpster,excavators,gloves,hardhat,mask,no-hardhat,no-mask,no-safety vest,person,safety net,safety shoes,safety vest,dump truck,mini-van,truck,wheel loader
+  epochs:
+    description: Training epochs.
+    default: "30"
+  examples_ref:
+    description: Branch, tag or commit of swaleio/examples whose scripts run.
+    default: main
+  hub_repo:
+    description: Hub model repo to upload the fine-tuned detector to, as namespace/name. Leave empty to keep it on the workspace only.
+    default: ""
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch_scripts:
+        name: Fetch the example scripts
+        uses: swaleio/python-3-13
+        args:
+          script: |
+            import io, os, tarfile, urllib.request
+
+            ref = "${{inputs.examples_ref}}"
+            url = f"https://codeload.github.com/swaleio/examples/tar.gz/{ref}"
+            with urllib.request.urlopen(url) as response:
+                archive = tarfile.open(fileobj=io.BytesIO(response.read()))
+            members = []
+            for member in archive.getmembers():
+                member.name = member.name.partition("/")[2]
+                if member.name:
+                    members.append(member)
+            archive.extractall(os.path.join(os.environ["WORKFLOW_STORAGE"], "examples"), members=members, filter="data")
+            print(f"fetched swaleio/examples at {ref}")
+
+      fetch_model:
+        name: Fetch the model
+        uses: swaleio/hf-download
+        args:
+          repo: ${{inputs.model}}
+          dest: ${{env.WORKFLOW_STORAGE}}/base-model
+          token: ${{secrets.hf_token}}
+
+      prepare:
+        name: Prepare the splits
+        uses: swaleio/duckdb
+        args:
+          sql: |
+            COPY (SELECT image_id, image, objects FROM '${{inputs.train_data}}')
+              TO '${{env.WORKFLOW_STORAGE}}/train.parquet' (FORMAT parquet);
+            COPY (SELECT image_id, image, objects FROM '${{inputs.eval_data}}')
+              TO '${{env.WORKFLOW_STORAGE}}/eval.parquet' (FORMAT parquet);
+            SELECT string_split($$${{inputs.categories}}$$, ',')[category + 1] AS category, count(*) AS boxes
+              FROM (SELECT unnest(objects.category) AS category FROM '${{env.WORKFLOW_STORAGE}}/train.parquet')
+              GROUP BY ALL ORDER BY boxes DESC;
+
+      check:
+        name: Check the annotations, convert to COCO
+        uses: swaleio/python-3-13
+        start_on:
+          - fetch_scripts
+          - prepare
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            examples = f"{storage}/examples"
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
+                            "-r", f"{examples}/requirements/cpu-detection.txt"], check=True)
+            subprocess.run([sys.executable, f"{examples}/workflows/object-detection/check_annotations.py",
+                            "--splits", f"train={storage}/train.parquet", f"eval={storage}/eval.parquet",
+                            "--categories", "${{inputs.categories}}", "--output", storage],
+                           env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
+
+      train:
+        name: Train
+        uses: swaleio/transformers
+        compute_type: a100-1
+        start_on:
+          - fetch_model
+          - check
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/object-detection/train.py",
+                            "--model", f"{storage}/base-model", "--train", f"{storage}/train.parquet",
+                            "--coco", f"{storage}/train.coco.json", "--categories", "${{inputs.categories}}",
+                            "--epochs", "${{inputs.epochs}}", "--output", f"{storage}/model"], check=True)
+
+      predict:
+        name: Detect in the eval images
+        uses: swaleio/transformers
+        compute_type: a100-1
+        start_on:
+          - train
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/object-detection/predict.py",
+                            "--model", f"{storage}/model", "--images", f"{storage}/eval.parquet",
+                            "--output", f"{storage}/detections.json"], check=True)
+
+      score:
+        name: Score mean average precision
+        uses: swaleio/python-3-13
+        start_on:
+          - predict
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            examples = f"{storage}/examples"
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
+                            "-r", f"{examples}/requirements/cpu-detection.txt"], check=True)
+            subprocess.run([sys.executable, f"{examples}/workflows/object-detection/score.py",
+                            "--coco", f"{storage}/eval.coco.json", "--detections", f"{storage}/detections.json",
+                            "--output", f"{storage}/metrics.json"],
+                           env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
+
+      draw:
+        name: Draw sample detections
+        uses: swaleio/python-3-13
+        start_on:
+          - predict
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            examples = f"{storage}/examples"
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
+                            "-r", f"{examples}/requirements/cpu-detection.txt"], check=True)
+            subprocess.run([sys.executable, f"{examples}/workflows/object-detection/draw.py",
+                            "--images", f"{storage}/eval.parquet", "--detections", f"{storage}/detections.json",
+                            "--coco", f"{storage}/eval.coco.json", "--output", f"{storage}/samples"],
+                           env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
+
+      publish:
+        name: Upload when asked
+        start_on:
+          - score
+          - draw
+        if:
+          condition: ${{inputs.hub_repo}}
+          true: upload
+
+  upload:
+    tasks:
+      upload_model:
+        name: Upload to the Hub
+        uses: swaleio/hf-upload
+        args:
+          repo: ${{inputs.hub_repo}}
+          source: ${{env.WORKFLOW_STORAGE}}/model
+          token: ${{secrets.hf_token}}

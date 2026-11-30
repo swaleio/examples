@@ -1,0 +1,8 @@
+# What the CPU preprocessing steps install into the python-3-13 task: the same
+# versions the GPU training image runs, without PyTorch. SentencePiece reads the
+# tokenizers of models such as Marian and T5.
+transformers==5.24.1
+tokenizers==0.23.3
+datasets==5.2.0
+huggingface_hub==2.5.0
+sentencepiece==0.2.3

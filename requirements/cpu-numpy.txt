@@ -1,0 +1,3 @@
+# What the semantic deduplication step installs into the python-3-13 task.
+numpy==2.5.5
+pyarrow==26.0.1

@@ -1,0 +1,172 @@
+name: Extractive question answering
+description: Fine-tunes a question-answering model to find answers inside long documents, with windowing on a CPU, training and scoring tokens on a GPU, and answer picking and exact match and F1 on a CPU.
+compute_type: cpu-4
+
+inputs:
+  model:
+    description: Hub repo id of the question-answering model to fine-tune.
+    default: distilbert/distilbert-base-cased-distilled-squad
+  data:
+    description: Parquet file or glob of questions in SQuAD form (id, question, context, answers), as a DuckDB path.
+    default: hf://datasets/deepset/covid_qa_deepset@~parquet/covid_qa_deepset/train/*.parquet
+  eval_every:
+    description: One document in this many is held out for evaluation, with all its questions.
+    default: "10"
+  epochs:
+    description: Training epochs.
+    default: "2"
+  examples_ref:
+    description: Branch, tag or commit of swaleio/examples whose scripts run.
+    default: main
+  hub_repo:
+    description: Hub model repo to upload the fine-tuned model to, as namespace/name. Leave empty to keep it on the workspace only.
+    default: ""
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch_scripts:
+        name: Fetch the example scripts
+        uses: swaleio/python-3-13
+        args:
+          script: |
+            import io, os, tarfile, urllib.request
+
+            ref = "${{inputs.examples_ref}}"
+            url = f"https://codeload.github.com/swaleio/examples/tar.gz/{ref}"
+            with urllib.request.urlopen(url) as response:
+                archive = tarfile.open(fileobj=io.BytesIO(response.read()))
+            members = []
+            for member in archive.getmembers():
+                member.name = member.name.partition("/")[2]
+                if member.name:
+                    members.append(member)
+            archive.extractall(os.path.join(os.environ["WORKFLOW_STORAGE"], "examples"), members=members, filter="data")
+            print(f"fetched swaleio/examples at {ref}")
+
+      fetch_model:
+        name: Fetch the model
+        uses: swaleio/hf-download
+        args:
+          repo: ${{inputs.model}}
+          dest: ${{env.WORKFLOW_STORAGE}}/base-model
+          token: ${{secrets.hf_token}}
+
+      prepare:
+        name: Prepare the splits
+        uses: swaleio/duckdb
+        args:
+          sql: |
+            -- Questions about one document stay in the same split, so evaluation reads
+            -- documents the model never saw.
+            CREATE TABLE questions AS
+              SELECT id::VARCHAR AS id, question, context, answers, document_id
+              FROM '${{inputs.data}}' WHERE len(answers.text) > 0;
+            COPY (SELECT * EXCLUDE (document_id) FROM questions WHERE document_id % ${{inputs.eval_every}} <> 0)
+              TO '${{env.WORKFLOW_STORAGE}}/train.parquet' (FORMAT parquet);
+            COPY (SELECT * EXCLUDE (document_id) FROM questions WHERE document_id % ${{inputs.eval_every}} = 0)
+              TO '${{env.WORKFLOW_STORAGE}}/eval.parquet' (FORMAT parquet);
+            COPY (SELECT id, context, answers FROM questions WHERE document_id % ${{inputs.eval_every}} = 0)
+              TO '${{env.WORKFLOW_STORAGE}}/eval-examples.jsonl' (FORMAT json);
+            SELECT document_id % ${{inputs.eval_every}} = 0 AS held_out, count(DISTINCT document_id) AS documents,
+                   count(*) AS questions, round(avg(length(context))) AS mean_context_characters
+              FROM questions GROUP BY ALL ORDER BY held_out;
+
+      tokenize:
+        name: Split contexts into windows
+        uses: swaleio/python-3-13
+        start_on:
+          - fetch_scripts
+          - fetch_model
+          - prepare
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            examples = f"{storage}/examples"
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
+                            "-r", f"{examples}/requirements/cpu-tokenize.txt"], check=True)
+            subprocess.run([sys.executable, f"{examples}/workflows/extractive-qa/preprocess.py",
+                            "--model", f"{storage}/base-model",
+                            "--train", f"{storage}/train.parquet", "--eval", f"{storage}/eval.parquet",
+                            "--output", f"{storage}/tokenized"],
+                           env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
+
+      train:
+        name: Train
+        uses: swaleio/transformers
+        compute_type: a100-1
+        start_on:
+          - tokenize
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/extractive-qa/train.py",
+                            "--model", f"{storage}/base-model", "--data", f"{storage}/tokenized",
+                            "--epochs", "${{inputs.epochs}}", "--output", f"{storage}/model"], check=True)
+
+      predict:
+        name: Score answer tokens
+        uses: swaleio/transformers
+        compute_type: a100-1
+        start_on:
+          - train
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/extractive-qa/predict.py",
+                            "--model", f"{storage}/model", "--data", f"{storage}/tokenized/eval",
+                            "--output", f"{storage}/window-scores.jsonl"], check=True)
+
+      postprocess:
+        name: Pick the answers
+        uses: swaleio/python-3-13
+        start_on:
+          - predict
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/extractive-qa/postprocess.py",
+                            "--scores", f"{storage}/window-scores.jsonl",
+                            "--examples", f"{storage}/eval-examples.jsonl",
+                            "--output", f"{storage}/answers.jsonl"], check=True)
+
+      score:
+        name: Score
+        uses: swaleio/python-3-13
+        start_on:
+          - postprocess
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/extractive-qa/score.py",
+                            "--answers", f"{storage}/answers.jsonl", "--output", f"{storage}/metrics.json"], check=True)
+
+      publish:
+        name: Upload when asked
+        start_on:
+          - score
+        if:
+          condition: ${{inputs.hub_repo}}
+          true: upload
+
+  upload:
+    tasks:
+      upload_model:
+        name: Upload to the Hub
+        uses: swaleio/hf-upload
+        args:
+          repo: ${{inputs.hub_repo}}
+          source: ${{env.WORKFLOW_STORAGE}}/model
+          token: ${{secrets.hf_token}}
