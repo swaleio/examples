@@ -1,14 +1,19 @@
 """Turns a labelled image dataset into chat-format training rows for a vision-language model, on a CPU.
 
-Each row becomes a user turn holding the image and a question, and an assistant
-turn holding the answer: the image's label. The images keep the Hugging Face
-Image type, so TRL's SFT trainer receives them as images.
+Each row becomes a prompt, a user turn holding the image and a question, and a
+completion, an assistant turn holding the answer: the image's label. With prompt
+and completion columns, TRL's SFT trainer computes the loss on the answer alone;
+over whole conversations, the image's many tokens drown the label out and the
+model barely learns it. The images keep the Hugging Face Image type, so the
+trainer receives them as images.
 """
 
 import argparse
 import io
 
-from datasets import Dataset, Features, Image, List, Value, load_dataset
+import pyarrow as pa
+import pyarrow.parquet as pq
+from datasets import Features, Image, List, Value
 from PIL import Image as PILImage
 
 
@@ -23,20 +28,22 @@ def main():
     args = p.parse_args()
 
     labels = args.labels.split(",")
-    source = load_dataset("parquet", data_files=args.data, split="train")
-    rows = {"messages": [], "images": []}
+    source = pq.read_table(args.data, columns=[args.image_column, args.label_column]).to_pylist()
+    rows = {"prompt": [], "completion": [], "images": []}
     for row in source:
         image = PILImage.open(io.BytesIO(row[args.image_column]["bytes"])).convert("RGB")
         rows["images"].append([image])
-        rows["messages"].append([
-            {"role": "user", "content": [{"type": "image", "text": None},
-                                         {"type": "text", "text": args.question}]},
-            {"role": "assistant", "content": [{"type": "text", "text": labels[row[args.label_column]]}]},
-        ])
+        rows["prompt"].append([{"role": "user", "content": [{"type": "image", "text": None},
+                                                             {"type": "text", "text": args.question}]}])
+        rows["completion"].append([{"role": "assistant",
+                                    "content": [{"type": "text", "text": labels[row[args.label_column]]}]}])
     content = List({"type": Value("string"), "text": Value("string")})
-    features = Features({"messages": List({"role": Value("string"), "content": content}), "images": List(Image())})
-    Dataset.from_dict(rows, features=features).to_parquet(args.output)
-    print(f"wrote {len(rows['messages'])} rows")
+    turns = List({"role": Value("string"), "content": content})
+    features = Features({"prompt": turns, "completion": turns, "images": List(Image())})
+    # Written with PyArrow and the features' schema: building a datasets Dataset in memory
+    # fails on Python 3.13 with datasets 5.2.0.
+    pq.write_table(pa.Table.from_pydict(features.encode_batch(rows), schema=features.arrow_schema), args.output)
+    print(f"wrote {len(rows['prompt'])} rows")
 
 
 if __name__ == "__main__":

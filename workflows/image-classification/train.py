@@ -6,7 +6,7 @@ it holds the model, the optimizer and the batches together on one GPU.
 
 import argparse
 
-from datasets import load_from_disk
+from pixels import PreparedImages
 from transformers import AutoImageProcessor, AutoModelForImageClassification, Trainer, TrainingArguments
 
 
@@ -34,8 +34,8 @@ def main():
             label2id={label: i for i, label in enumerate(labels)},
             ignore_mismatched_sizes=True,
         )
-    train = load_from_disk(f"{args.data}/train").with_format("torch")
-    evaluation = load_from_disk(f"{args.data}/eval").with_format("torch")
+    train = PreparedImages(f"{args.data}/train")
+    evaluation = PreparedImages(f"{args.data}/eval")
     trainer = Trainer(
         model=model,
         args=TrainingArguments(
@@ -47,8 +47,8 @@ def main():
             eval_strategy="epoch",
             save_strategy="no",
             bf16=True,
-            # The pixels are already prepared. Worker processes would hand batches over through
-            # /dev/shm, which a container keeps small by default, so load in-process.
+            # The pixels are already prepared and memory-mapped. Worker processes would hand
+            # batches over through /dev/shm, which a container keeps small by default.
             dataloader_num_workers=0,
             remove_unused_columns=False,
             report_to="none",

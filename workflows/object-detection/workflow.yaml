@@ -101,10 +101,14 @@ blocks:
             import os, subprocess, sys
 
             storage = os.environ["WORKFLOW_STORAGE"]
-            subprocess.run([sys.executable, f"{storage}/examples/workflows/object-detection/train.py",
+            examples = f"{storage}/examples"
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--no-deps", "--target", "/tmp/deps",
+                            "-r", f"{examples}/requirements/gpu-detection.txt"], check=True)
+            subprocess.run([sys.executable, f"{examples}/workflows/object-detection/train.py",
                             "--model", f"{storage}/base-model", "--train", f"{storage}/train.parquet",
                             "--coco", f"{storage}/train.coco.json", "--categories", "${{inputs.categories}}",
-                            "--epochs", "${{inputs.epochs}}", "--output", f"{storage}/model"], check=True)
+                            "--epochs", "${{inputs.epochs}}", "--output", f"{storage}/model"],
+                           env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
 
       predict:
         name: Detect in the eval images

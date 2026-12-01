@@ -10,7 +10,7 @@ vLLM, held to the label names, and their accuracy is compared.
 | Fetch this repository's scripts at `examples_ref` | `swaleio/python-3-13` | `cpu-4` |
 | Fetch the base model | `swaleio/hf-download` | `cpu-4` |
 | Copy the image splits | `swaleio/duckdb` | `cpu-4` |
-| Turn each image and its label into a chat turn ([`prepare.py`](prepare.py)) | `swaleio/python-3-13` | `cpu-4` |
+| Turn each image and its label into a prompt and an answer ([`prepare.py`](prepare.py)) | `swaleio/python-3-13` | `cpu-4` |
 | Write the training config | `swaleio/bash` | `cpu-4` |
 | Fine-tune | `swaleio/trl-sft` | `a100-1` |
 | Write the eval requests, with each image inline | `swaleio/duckdb` | `cpu-4` |
@@ -46,4 +46,4 @@ task's log.
 
 - Model: [HuggingFaceTB/SmolVLM-256M-Instruct](https://huggingface.co/HuggingFaceTB/SmolVLM-256M-Instruct), Apache-2.0.
 - Dataset: [AI-Lab-Makerere/beans](https://huggingface.co/datasets/AI-Lab-Makerere/beans), MIT.
-- Packages the prepare step installs: Datasets and the Hugging Face Hub client (Apache-2.0) and Pillow (MIT-CMU).
+- Packages the prepare step installs: Datasets, the Hugging Face Hub client and PyArrow (Apache-2.0) and Pillow (MIT-CMU).

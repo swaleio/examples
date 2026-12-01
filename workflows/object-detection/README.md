@@ -45,3 +45,4 @@ The fine-tuned detector in `model/` on the workspace, the detections in
 - Model: [PekingU/rtdetr_v2_r18vd](https://huggingface.co/PekingU/rtdetr_v2_r18vd), Apache-2.0.
 - Dataset: [keremberke/construction-safety-object-detection](https://huggingface.co/datasets/keremberke/construction-safety-object-detection), CC BY 4.0.
 - Packages the CPU steps install: pycocotools (BSD-2-Clause), NumPy (BSD-3-Clause), PyArrow (Apache-2.0) and Pillow (MIT-CMU).
+- Package the training step installs: SciPy (BSD-3-Clause).

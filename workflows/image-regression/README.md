@@ -45,4 +45,4 @@ The fine-tuned model in `model/` on the workspace, the predictions in
 
 - Model: [google/vit-base-patch16-224-in21k](https://huggingface.co/google/vit-base-patch16-224-in21k), Apache-2.0.
 - Dataset: [keremberke/construction-safety-object-detection](https://huggingface.co/datasets/keremberke/construction-safety-object-detection), CC BY 4.0.
-- Packages the image step installs: Datasets and the Hugging Face Hub client (Apache-2.0) and Pillow (MIT-CMU).
+- Packages the image step installs: NumPy (BSD-3-Clause), Pillow (MIT-CMU) and PyArrow (Apache-2.0).

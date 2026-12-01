@@ -1,0 +1,4 @@
+# What the object detection training step installs, with pip --no-deps, next to
+# the PyTorch and Transformers the transformers task already has: the detector's
+# loss matches predicted boxes to true ones with SciPy.
+scipy==1.18.1
