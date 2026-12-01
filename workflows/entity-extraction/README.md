@@ -9,6 +9,7 @@ they found.
 | Step | Task definition | Compute |
 |------|-----------------|---------|
 | Fetch this repository's scripts at `examples_ref` | `swaleio/git-clone` | `cpu-4` |
+| Install the packages once, onto the workspace | `swaleio/python-3-13` | `cpu-4` |
 | Fetch the model | `swaleio/hf-download` | `cpu-4` |
 | Number the texts and cut each to `max_characters` | `swaleio/duckdb` | `cpu-4` |
 | For each shard: extract the entities ([`extract.py`](extract.py)) | `swaleio/python-3-13` | `cpu-4` each |
@@ -19,11 +20,16 @@ they found.
 text.
 
 **Why it runs on CPUs:** GLiNER 0.2.30, its latest release, accepts only
-Transformers below 5.23, while the GPU image runs 5.24. So each extraction task
-installs its own copy of the stack with the CPU build of PyTorch. A small GLiNER
-model reads a few texts a second on `cpu-4`; add shards to go faster. Once
-GLiNER accepts current Transformers, the extraction can move to the
+Transformers below 5.23, while the GPU image runs 5.24. So this workflow
+installs its own copy of the stack, with the CPU build of PyTorch. A small
+GLiNER model reads a few texts a second on `cpu-4`; add shards to go faster.
+Once GLiNER accepts current Transformers, the extraction can move to the
 `transformers` task on a GPU.
+
+**Installed once:** the install step puts the packages in `packages/` on the
+workspace, which every task of the run mounts, and each extraction task imports
+them from there instead of installing its own copy. Adding shards adds no
+installs.
 
 ## Inputs
 
@@ -50,4 +56,4 @@ found in, its words, type, score and character offsets.
 
 - Model: [urchade/gliner_small-v2.1](https://huggingface.co/urchade/gliner_small-v2.1), Apache-2.0; it loads the tokenizer of [microsoft/deberta-v3-small](https://huggingface.co/microsoft/deberta-v3-small), MIT, from the Hub.
 - Dataset: [abisee/cnn_dailymail](https://huggingface.co/datasets/abisee/cnn_dailymail), Apache-2.0.
-- Packages the extraction step installs: GLiNER, Transformers and PyArrow (Apache-2.0), PyTorch (BSD-3-Clause), protobuf (BSD-3-Clause), with their dependencies under permissive licenses.
+- Packages the install step installs: GLiNER, Transformers and PyArrow (Apache-2.0), PyTorch (BSD-3-Clause), protobuf (BSD-3-Clause), with their dependencies under permissive licenses.

@@ -29,6 +29,21 @@ blocks:
           revision: ${{inputs.examples_ref}}
           dest: ${{env.WORKFLOW_STORAGE}}/examples
 
+      install:
+        name: Install the packages once
+        uses: swaleio/python-3-13
+        start_on:
+          - fetch_scripts
+        args:
+          script: |
+            import os, subprocess, sys
+
+            # Onto the workspace, which every task of the run mounts: each stage imports
+            # the packages from there instead of installing its own copy.
+            storage = os.environ["WORKFLOW_STORAGE"]
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", f"{storage}/packages",
+                            "-r", f"{storage}/examples/requirements/cpu-datatrove.txt"], check=True)
+
       read:
         name: Read the documents
         uses: swaleio/duckdb
@@ -43,7 +58,7 @@ blocks:
         name: Quality filters
         uses: swaleio/python-3-13
         start_on:
-          - fetch_scripts
+          - install
           - read
         args:
           script: |
@@ -51,11 +66,9 @@ blocks:
 
             storage = os.environ["WORKFLOW_STORAGE"]
             examples = f"{storage}/examples"
-            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
-                            "-r", f"{examples}/requirements/cpu-datatrove.txt"], check=True)
             subprocess.run([sys.executable, f"{examples}/workflows/web-text-curation/pipeline.py", "filter",
                             "--input", f"{storage}/documents.parquet", "--work", f"{storage}/curation"],
-                           env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
+                           env={**os.environ, "PYTHONPATH": f"{storage}/packages"}, check=True)
 
       signatures:
         name: MinHash signatures
@@ -68,11 +81,9 @@ blocks:
 
             storage = os.environ["WORKFLOW_STORAGE"]
             examples = f"{storage}/examples"
-            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
-                            "-r", f"{examples}/requirements/cpu-datatrove.txt"], check=True)
             subprocess.run([sys.executable, f"{examples}/workflows/web-text-curation/pipeline.py", "signatures",
                             "--input", f"{storage}/documents.parquet", "--work", f"{storage}/curation"],
-                           env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
+                           env={**os.environ, "PYTHONPATH": f"{storage}/packages"}, check=True)
 
       buckets:
         name: MinHash buckets
@@ -85,11 +96,9 @@ blocks:
 
             storage = os.environ["WORKFLOW_STORAGE"]
             examples = f"{storage}/examples"
-            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
-                            "-r", f"{examples}/requirements/cpu-datatrove.txt"], check=True)
             subprocess.run([sys.executable, f"{examples}/workflows/web-text-curation/pipeline.py", "buckets",
                             "--input", f"{storage}/documents.parquet", "--work", f"{storage}/curation"],
-                           env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
+                           env={**os.environ, "PYTHONPATH": f"{storage}/packages"}, check=True)
 
       clusters:
         name: Near-duplicate clusters
@@ -102,11 +111,9 @@ blocks:
 
             storage = os.environ["WORKFLOW_STORAGE"]
             examples = f"{storage}/examples"
-            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
-                            "-r", f"{examples}/requirements/cpu-datatrove.txt"], check=True)
             subprocess.run([sys.executable, f"{examples}/workflows/web-text-curation/pipeline.py", "clusters",
                             "--input", f"{storage}/documents.parquet", "--work", f"{storage}/curation"],
-                           env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
+                           env={**os.environ, "PYTHONPATH": f"{storage}/packages"}, check=True)
 
       dedup:
         name: Drop near-duplicates
@@ -119,11 +126,9 @@ blocks:
 
             storage = os.environ["WORKFLOW_STORAGE"]
             examples = f"{storage}/examples"
-            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
-                            "-r", f"{examples}/requirements/cpu-datatrove.txt"], check=True)
             subprocess.run([sys.executable, f"{examples}/workflows/web-text-curation/pipeline.py", "dedup",
                             "--input", f"{storage}/documents.parquet", "--work", f"{storage}/curation"],
-                           env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
+                           env={**os.environ, "PYTHONPATH": f"{storage}/packages"}, check=True)
 
       report:
         name: Count what each stage kept

@@ -9,6 +9,7 @@ pipeline, and a last step counts what each stage kept and dropped.
 | Step | Task definition | Compute |
 |------|-----------------|---------|
 | Fetch this repository's scripts at `examples_ref` | `swaleio/git-clone` | `cpu-4` |
+| Install the packages once, onto the workspace | `swaleio/python-3-13` | `cpu-4` |
 | Read the documents | `swaleio/duckdb` | `cpu-4` |
 | Apply Gopher's repetition and quality rules and C4's line rules ([`pipeline.py`](pipeline.py) `filter`) | `swaleio/python-3-13` | `cpu-4` |
 | Compute MinHash signatures (`signatures`) | `swaleio/python-3-13` | `cpu-4` |
@@ -20,6 +21,10 @@ pipeline, and a last step counts what each stage kept and dropped.
 
 Every stage is its own task. Dropped documents are kept apart with the rule that
 dropped them, under `curation/removed/`.
+
+**Installed once:** the install step puts the packages in `packages/` on the
+workspace, which every task of the run mounts, and the five stages import them
+from there instead of each installing its own copy.
 
 **Left out:** a language filter. datatrove's language identification downloads
 either fastText's model (CC BY-SA 3.0) or a model under a non-commercial
@@ -44,4 +49,4 @@ The upload reads the secret `hf_token`.
 ## Licenses
 
 - Dataset: [HuggingFaceFW/fineweb](https://huggingface.co/datasets/HuggingFaceFW/fineweb), ODC-By 1.0; Common Crawl's terms of use apply to its texts.
-- Packages the stages install: datatrove, NLTK, Tokenizers and PyArrow (Apache-2.0), spaCy (MIT), xxhash (BSD-2-Clause) and NumPy (BSD-3-Clause), with their dependencies under permissive licenses.
+- Packages the install step installs: datatrove, NLTK, Tokenizers and PyArrow (Apache-2.0), spaCy (MIT), xxhash (BSD-2-Clause) and NumPy (BSD-3-Clause), with their dependencies under permissive licenses.

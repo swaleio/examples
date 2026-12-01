@@ -44,6 +44,21 @@ blocks:
           revision: ${{inputs.examples_ref}}
           dest: ${{env.WORKFLOW_STORAGE}}/examples
 
+      install:
+        name: Install the packages once
+        uses: swaleio/python-3-13
+        start_on:
+          - fetch_scripts
+        args:
+          script: |
+            import os, subprocess, sys
+
+            # Onto the workspace, which every task of the run mounts: each extraction task
+            # imports the packages from there instead of installing its own copy.
+            storage = os.environ["WORKFLOW_STORAGE"]
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", f"{storage}/packages",
+                            "-r", f"{storage}/examples/requirements/cpu-gliner.txt"], check=True)
+
       fetch_model:
         name: Fetch the model
         uses: swaleio/hf-download
@@ -65,7 +80,7 @@ blocks:
       each_shard:
         name: Extract from each shard
         start_on:
-          - fetch_scripts
+          - install
           - fetch_model
           - prepare
         for_each:
@@ -112,14 +127,12 @@ blocks:
             examples = f"{storage}/examples"
             shards = len(json.loads("""${{inputs.shards}}"""))
             os.makedirs(f"{storage}/entities", exist_ok=True)
-            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
-                            "-r", f"{examples}/requirements/cpu-gliner.txt"], check=True)
             subprocess.run([sys.executable, f"{examples}/workflows/entity-extraction/extract.py",
                             "--model", f"{storage}/model", "--texts", f"{storage}/texts.parquet",
                             "--shard", "${{tasks.each_shard.for_each.index}}", "--shards", str(shards),
                             "--labels", "${{inputs.labels}}",
                             "--output", f"{storage}/entities/${{tasks.each_shard.for_each.index}}.jsonl"],
-                           env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
+                           env={**os.environ, "PYTHONPATH": f"{storage}/packages"}, check=True)
 
   upload:
     tasks:
