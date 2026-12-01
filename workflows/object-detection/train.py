@@ -72,6 +72,9 @@ def main():
             warmup_steps=100,
             max_grad_norm=0.1,
             save_strategy="no",
+            # Each image is decoded and resized as its batch is built, so worker processes
+            # prepare the next batches while the GPU trains on the current one.
+            dataloader_num_workers=4,
             remove_unused_columns=False,
             report_to="none",
         ),
