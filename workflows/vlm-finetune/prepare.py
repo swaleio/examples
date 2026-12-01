@@ -41,7 +41,8 @@ def main():
     turns = List({"role": Value("string"), "content": content})
     features = Features({"prompt": turns, "completion": turns, "images": List(Image())})
     # Written with PyArrow and the features' schema: building a datasets Dataset in memory
-    # fails on Python 3.13 with datasets 5.2.0.
+    # fails with a MonthDayNano pickling error until the fix in
+    # https://github.com/huggingface/datasets/pull/8790 is released.
     pq.write_table(pa.Table.from_pydict(features.encode_batch(rows), schema=features.arrow_schema), args.output)
     print(f"wrote {len(rows['prompt'])} rows")
 
