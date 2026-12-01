@@ -8,7 +8,7 @@ span across a question's windows is its answer.
 
 | Step | Task definition | Compute |
 |------|-----------------|---------|
-| Fetch this repository's scripts at `examples_ref` | `swaleio/python-3-13` | `cpu-4` |
+| Fetch this repository's scripts at `examples_ref` | `swaleio/git-clone` | `cpu-4` |
 | Fetch the model | `swaleio/hf-download` | `cpu-4` |
 | Split questions into train and eval by document | `swaleio/duckdb` | `cpu-4` |
 | Split contexts into overlapping windows, label answer positions ([`preprocess.py`](preprocess.py)) | `swaleio/python-3-13` | `cpu-4` |
@@ -30,7 +30,7 @@ only Python's standard library.
 | `data` | `deepset/covid_qa_deepset` | Parquet file or glob of questions in SQuAD form, as a DuckDB path. |
 | `eval_every` | `10` | One document in this many is held out, with its questions. |
 | `epochs` | `2` | Training epochs. |
-| `examples_ref` | `main` | Branch, tag or commit of this repository whose scripts run. |
+| `examples_ref` | `main` | Branch, tag or full commit SHA of this repository whose scripts run. |
 | `hub_repo` | empty | Hub model repo to upload the model to. |
 
 The download and the upload read the secret `hf_token`.

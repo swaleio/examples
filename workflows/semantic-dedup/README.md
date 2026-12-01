@@ -8,7 +8,7 @@ different, so the threshold can be checked.
 
 | Step | Task definition | Compute |
 |------|-----------------|---------|
-| Fetch this repository's scripts at `examples_ref` | `swaleio/python-3-13` | `cpu-4` |
+| Fetch this repository's scripts at `examples_ref` | `swaleio/git-clone` | `cpu-4` |
 | Fetch the embedding model | `swaleio/hf-download` | `cpu-4` |
 | Number the rows, write one embedding request per row, cutting a text longer than the model takes, count exact duplicates | `swaleio/duckdb` | `cpu-4` |
 | Embed | `swaleio/vllm-batch` | `a100-1` |
@@ -30,7 +30,7 @@ of them at once.
 | `text_column` | `prompt` | Column compared. |
 | `limit` | `20000` | Rows to deduplicate. |
 | `threshold` | `0.95` | Cosine similarity from which two rows are near-duplicates. |
-| `examples_ref` | `main` | Branch, tag or commit of this repository whose scripts run. |
+| `examples_ref` | `main` | Branch, tag or full commit SHA of this repository whose scripts run. |
 | `hub_repo` | empty | Hub dataset repo to upload the result to, as `data/train.parquet`. |
 
 The download and the upload read the secret `hf_token`.

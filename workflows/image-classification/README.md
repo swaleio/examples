@@ -7,7 +7,7 @@ GPU is held only for training and prediction.
 
 | Step | Task definition | Compute |
 |------|-----------------|---------|
-| Fetch this repository's scripts at `examples_ref` | `swaleio/python-3-13` | `cpu-4` |
+| Fetch this repository's scripts at `examples_ref` | `swaleio/git-clone` | `cpu-4` |
 | Fetch the model | `swaleio/hf-download` | `cpu-4` |
 | Prepare the splits, count each label | `swaleio/duckdb` | `cpu-4` |
 | Decode, check, resize and normalise every image ([`preprocess.py`](preprocess.py)) | `swaleio/python-3-13` | `cpu-4` |
@@ -31,7 +31,7 @@ model the same question without training it; compare the two.
 | `image_column`, `label_column` | `image`, `labels` | The Image column and the label number column. |
 | `labels` | `angular_leaf_spot,bean_rust,healthy` | Label names in label-number order. |
 | `epochs` | `5` | Training epochs. |
-| `examples_ref` | `main` | Branch, tag or commit of this repository whose scripts run. |
+| `examples_ref` | `main` | Branch, tag or full commit SHA of this repository whose scripts run. |
 | `hub_repo` | empty | Hub model repo to upload the model to. |
 
 The download and the upload read the secret `hf_token`.

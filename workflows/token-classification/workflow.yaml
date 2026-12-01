@@ -22,7 +22,7 @@ inputs:
     description: Training epochs.
     default: "4"
   examples_ref:
-    description: Branch, tag or commit of swaleio/examples whose scripts run.
+    description: Branch, tag or full commit SHA of swaleio/examples whose scripts run.
     default: main
   hub_repo:
     description: Hub model repo to upload the fine-tuned model to, as namespace/name. Leave empty to keep it on the workspace only.
@@ -35,22 +35,11 @@ blocks:
     tasks:
       fetch_scripts:
         name: Fetch the example scripts
-        uses: swaleio/python-3-13
+        uses: swaleio/git-clone
         args:
-          script: |
-            import io, os, tarfile, urllib.request
-
-            ref = "${{inputs.examples_ref}}"
-            url = f"https://codeload.github.com/swaleio/examples/tar.gz/{ref}"
-            with urllib.request.urlopen(url) as response:
-                archive = tarfile.open(fileobj=io.BytesIO(response.read()))
-            members = []
-            for member in archive.getmembers():
-                member.name = member.name.partition("/")[2]
-                if member.name:
-                    members.append(member)
-            archive.extractall(os.path.join(os.environ["WORKFLOW_STORAGE"], "examples"), members=members, filter="data")
-            print(f"fetched swaleio/examples at {ref}")
+          repository_url: https://github.com/swaleio/examples.git
+          revision: ${{inputs.examples_ref}}
+          dest: ${{env.WORKFLOW_STORAGE}}/examples
 
       fetch_model:
         name: Fetch the model

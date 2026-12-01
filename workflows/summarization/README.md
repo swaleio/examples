@@ -7,7 +7,7 @@ separate tasks.
 
 | Step | Task definition | Compute |
 |------|-----------------|---------|
-| Fetch this repository's scripts at `examples_ref` | `swaleio/python-3-13` | `cpu-4` |
+| Fetch this repository's scripts at `examples_ref` | `swaleio/git-clone` | `cpu-4` |
 | Fetch the model | `swaleio/hf-download` | `cpu-4` |
 | Prepare the splits, print the mean article and summary lengths | `swaleio/duckdb` | `cpu-4` |
 | Tokenize articles and summaries ([`preprocess.py`](preprocess.py)) | `swaleio/python-3-13` | `cpu-4` |
@@ -31,7 +31,7 @@ These scripts also serve the [translation](../translation) workflow.
 | `train_rows`, `eval_rows` | `10000`, `500` | Rows to use from each. |
 | `prefix` | `summarize: ` | Text put before every article, as T5 models expect. |
 | `epochs` | `1` | Training epochs. |
-| `examples_ref` | `main` | Branch, tag or commit of this repository whose scripts run. |
+| `examples_ref` | `main` | Branch, tag or full commit SHA of this repository whose scripts run. |
 | `hub_repo` | empty | Hub model repo to upload the model to. |
 
 The download and the upload read the secret `hf_token`.

@@ -7,7 +7,7 @@ expression over the dataset's columns to predict something else.
 
 | Step | Task definition | Compute |
 |------|-----------------|---------|
-| Fetch this repository's scripts at `examples_ref` | `swaleio/python-3-13` | `cpu-4` |
+| Fetch this repository's scripts at `examples_ref` | `swaleio/git-clone` | `cpu-4` |
 | Fetch the model | `swaleio/hf-download` | `cpu-4` |
 | Prepare the splits and compute the target, print its range | `swaleio/duckdb` | `cpu-4` |
 | Decode, check, resize and normalise every image ([`preprocess.py`](../image-classification/preprocess.py)) | `swaleio/python-3-13` | `cpu-4` |
@@ -31,7 +31,7 @@ optimizer and the batches together on one GPU.
 | `image_column` | `image` | The Image column. |
 | `target` | `len(objects.category)` | SQL expression giving the number to predict. |
 | `epochs` | `10` | Training epochs. |
-| `examples_ref` | `main` | Branch, tag or commit of this repository whose scripts run. |
+| `examples_ref` | `main` | Branch, tag or full commit SHA of this repository whose scripts run. |
 | `hub_repo` | empty | Hub model repo to upload the model to. |
 
 The download and the upload read the secret `hf_token`.

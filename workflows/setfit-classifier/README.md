@@ -7,7 +7,7 @@ examples is not an option. The prediction and the scores are separate steps.
 
 | Step | Task definition | Compute |
 |------|-----------------|---------|
-| Fetch this repository's scripts at `examples_ref` | `swaleio/python-3-13` | `cpu-4` |
+| Fetch this repository's scripts at `examples_ref` | `swaleio/git-clone` | `cpu-4` |
 | Fetch the model | `swaleio/hf-download` | `cpu-4` |
 | Draw `per_label` examples of each label, the same ones every run | `swaleio/duckdb` | `cpu-4` |
 | Train ([`train.py`](train.py)) | `swaleio/transformers` | `a100-1` |
@@ -28,7 +28,7 @@ fine-tuning of the embedding model and fitting the head, both run inside one
 | `text_column`, `label_column` | `verse_text`, `label` | Columns holding the text and the label number. |
 | `labels` | `negative,positive,no_impact,mixed` | Label names in label-number order. |
 | `per_label` | `16` | Training examples per label. |
-| `examples_ref` | `main` | Branch, tag or commit of this repository whose scripts run. |
+| `examples_ref` | `main` | Branch, tag or full commit SHA of this repository whose scripts run. |
 | `hub_repo` | empty | Hub model repo to upload the classifier to. |
 
 The download and the upload read the secret `hf_token`.

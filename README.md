@@ -9,9 +9,9 @@ its job into separate tasks, so a run's graph shows each step, its logs and its
 outputs, and only the steps that need a GPU hold one.
 
 Some workflows also run short Python scripts kept next to them in this
-repository. Those workflows fetch this repository at the branch, tag or commit
-their `examples_ref` input names, `main` by default; pin a commit to keep a
-workflow's scripts fixed.
+repository. Those workflows clone this repository at the branch, tag or full
+commit SHA their `examples_ref` input names, `main` by default; pin a commit's
+full SHA to keep a workflow's scripts fixed.
 
 ## Running a workflow
 

@@ -7,7 +7,7 @@ CPU, and the scores are computed with SQL.
 
 | Step | Task definition | Compute |
 |------|-----------------|---------|
-| Fetch this repository's scripts at `examples_ref` | `swaleio/python-3-13` | `cpu-4` |
+| Fetch this repository's scripts at `examples_ref` | `swaleio/git-clone` | `cpu-4` |
 | Fetch the model | `swaleio/hf-download` | `cpu-4` |
 | Prepare the train and eval splits, count each label | `swaleio/duckdb` | `cpu-4` |
 | Tokenize both splits ([`preprocess.py`](preprocess.py)) | `swaleio/python-3-13` | `cpu-4` |
@@ -30,7 +30,7 @@ so it cannot be cut into tasks.
 | `label_column` | `label` | Column holding the label, as a number from 0. |
 | `labels` | `negative,positive,no_impact,mixed` | Label names in label-number order. |
 | `epochs` | `5` | Training epochs. |
-| `examples_ref` | `main` | Branch, tag or commit of this repository whose scripts run. |
+| `examples_ref` | `main` | Branch, tag or full commit SHA of this repository whose scripts run. |
 | `hub_repo` | empty | Hub model repo to upload the model to. |
 
 The download and the upload read the secret `hf_token`.

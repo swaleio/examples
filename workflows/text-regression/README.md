@@ -7,7 +7,7 @@ hold a GPU.
 
 | Step | Task definition | Compute |
 |------|-----------------|---------|
-| Fetch this repository's scripts at `examples_ref` | `swaleio/python-3-13` | `cpu-4` |
+| Fetch this repository's scripts at `examples_ref` | `swaleio/git-clone` | `cpu-4` |
 | Fetch the model | `swaleio/hf-download` | `cpu-4` |
 | Prepare the train and eval splits, print each one's mean and spread | `swaleio/duckdb` | `cpu-4` |
 | Tokenize both splits ([`preprocess.py`](../text-classification/preprocess.py)) | `swaleio/python-3-13` | `cpu-4` |
@@ -32,7 +32,7 @@ optimizer and the batches together on one GPU.
 | `target_column` | `score` | Column holding the number to predict. |
 | `train_rows`, `eval_rows` | `20000`, `2000` | Rows to use from each. |
 | `epochs` | `2` | Training epochs. |
-| `examples_ref` | `main` | Branch, tag or commit of this repository whose scripts run. |
+| `examples_ref` | `main` | Branch, tag or full commit SHA of this repository whose scripts run. |
 | `hub_repo` | empty | Hub model repo to upload the model to. |
 
 The download and the upload read the secret `hf_token`.

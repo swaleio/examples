@@ -8,7 +8,7 @@ they found.
 
 | Step | Task definition | Compute |
 |------|-----------------|---------|
-| Fetch this repository's scripts at `examples_ref` | `swaleio/python-3-13` | `cpu-4` |
+| Fetch this repository's scripts at `examples_ref` | `swaleio/git-clone` | `cpu-4` |
 | Fetch the model | `swaleio/hf-download` | `cpu-4` |
 | Number the texts and cut each to `max_characters` | `swaleio/duckdb` | `cpu-4` |
 | For each shard: extract the entities ([`extract.py`](extract.py)) | `swaleio/python-3-13` | `cpu-4` each |
@@ -36,7 +36,7 @@ GLiNER accepts current Transformers, the extraction can move to the
 | `max_characters` | `1500` | Characters of each text that are read. |
 | `labels` | `person,organization,location,date` | Entity types, as plain words. |
 | `shards` | `["0", "1", "2", "3"]` | One extraction task per element. |
-| `examples_ref` | `main` | Branch, tag or commit of this repository whose scripts run. |
+| `examples_ref` | `main` | Branch, tag or full commit SHA of this repository whose scripts run. |
 | `hub_repo` | empty | Hub dataset repo to upload the entities to, as `data/train.parquet`. |
 
 The download and the upload read the secret `hf_token`.

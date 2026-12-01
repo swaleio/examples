@@ -8,7 +8,7 @@ average precision, and drawn on sample images, on a CPU.
 
 | Step | Task definition | Compute |
 |------|-----------------|---------|
-| Fetch this repository's scripts at `examples_ref` | `swaleio/python-3-13` | `cpu-4` |
+| Fetch this repository's scripts at `examples_ref` | `swaleio/git-clone` | `cpu-4` |
 | Fetch the model | `swaleio/hf-download` | `cpu-4` |
 | Prepare the splits, count boxes per category | `swaleio/duckdb` | `cpu-4` |
 | Drop boxes with no area or outside their image, write COCO annotations ([`check_annotations.py`](check_annotations.py)) | `swaleio/python-3-13` | `cpu-4` |
@@ -29,7 +29,7 @@ each image and turns its boxes into training targets inside it, on the fly.
 | `train_data`, `eval_data` | the train and validation splits of `keremberke/construction-safety-object-detection` | Parquet files or globs with `image_id`, `image` and `objects` (`bbox` as x, y, width, height, and `category`), as DuckDB paths. |
 | `categories` | the dataset's 17 categories | Category names in category-number order. |
 | `epochs` | `30` | Training epochs. |
-| `examples_ref` | `main` | Branch, tag or commit of this repository whose scripts run. |
+| `examples_ref` | `main` | Branch, tag or full commit SHA of this repository whose scripts run. |
 | `hub_repo` | empty | Hub model repo to upload the detector to. |
 
 The download and the upload read the secret `hf_token`.

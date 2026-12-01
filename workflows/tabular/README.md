@@ -7,7 +7,7 @@ categorical features directly, with no encoding step.
 
 | Step | Task definition | Compute |
 |------|-----------------|---------|
-| Fetch this repository's scripts at `examples_ref` | `swaleio/python-3-13` | `cpu-4` |
+| Fetch this repository's scripts at `examples_ref` | `swaleio/git-clone` | `cpu-4` |
 | Profile every column and the target, split the rows | `swaleio/duckdb` | `cpu-4` |
 | Train ([`train.py`](train.py)) | `swaleio/python-3-13` | `cpu-4` |
 | Evaluate on the held-out rows ([`evaluate.py`](evaluate.py)) | `swaleio/python-3-13` | `cpu-4` |
@@ -30,7 +30,7 @@ values with an R² of about 0.85.
 | `target` | `income` | Column to predict. |
 | `task` | `classification` | `classification` or `regression`. |
 | `test_percent` | `20` | Percentage of rows held out. |
-| `examples_ref` | `main` | Branch, tag or commit of this repository whose scripts run. |
+| `examples_ref` | `main` | Branch, tag or full commit SHA of this repository whose scripts run. |
 | `hub_repo` | empty | Hub model repo to upload the model to. |
 
 The upload reads the secret `hf_token`.

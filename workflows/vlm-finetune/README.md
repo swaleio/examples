@@ -7,7 +7,7 @@ vLLM, held to the label names, and their accuracy is compared.
 
 | Step | Task definition | Compute |
 |------|-----------------|---------|
-| Fetch this repository's scripts at `examples_ref` | `swaleio/python-3-13` | `cpu-4` |
+| Fetch this repository's scripts at `examples_ref` | `swaleio/git-clone` | `cpu-4` |
 | Fetch the base model | `swaleio/hf-download` | `cpu-4` |
 | Copy the image splits | `swaleio/duckdb` | `cpu-4` |
 | Turn each image and its label into a prompt and an answer ([`prepare.py`](prepare.py)) | `swaleio/python-3-13` | `cpu-4` |
@@ -31,7 +31,7 @@ answers while the other one trains.
 | `labels` | `angular_leaf_spot,bean_rust,healthy` | Label names in label-number order. |
 | `question` | a question about the leaf | What is asked about every image. |
 | `epochs` | `3` | Training epochs. |
-| `examples_ref` | `main` | Branch, tag or commit of this repository whose scripts run. |
+| `examples_ref` | `main` | Branch, tag or full commit SHA of this repository whose scripts run. |
 | `hub_repo` | empty | Hub model repo to upload the model to. |
 
 The download, the training and the upload read the secret `hf_token`.

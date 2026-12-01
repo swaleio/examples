@@ -8,7 +8,7 @@ pipeline, and a last step counts what each stage kept and dropped.
 
 | Step | Task definition | Compute |
 |------|-----------------|---------|
-| Fetch this repository's scripts at `examples_ref` | `swaleio/python-3-13` | `cpu-4` |
+| Fetch this repository's scripts at `examples_ref` | `swaleio/git-clone` | `cpu-4` |
 | Read the documents | `swaleio/duckdb` | `cpu-4` |
 | Apply Gopher's repetition and quality rules and C4's line rules ([`pipeline.py`](pipeline.py) `filter`) | `swaleio/python-3-13` | `cpu-4` |
 | Compute MinHash signatures (`signatures`) | `swaleio/python-3-13` | `cpu-4` |
@@ -32,7 +32,7 @@ for multilingual input once you have checked its model's license.
 |-------|---------|-------------|
 | `data` | one shard of `HuggingFaceFW/fineweb`'s 10BT sample | Parquet file or glob with `id` and `text`, as a DuckDB path. |
 | `documents` | `20000` | Documents to curate. |
-| `examples_ref` | `main` | Branch, tag or commit of this repository whose scripts run. |
+| `examples_ref` | `main` | Branch, tag or full commit SHA of this repository whose scripts run. |
 | `hub_repo` | empty | Hub dataset repo to upload the curated text to, as `data/train.parquet`. |
 
 The upload reads the secret `hf_token`.

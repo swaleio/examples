@@ -8,7 +8,7 @@ and reports recall at 1 and 10 and the mean reciprocal rank for both.
 
 | Step | Task definition | Compute |
 |------|-----------------|---------|
-| Fetch this repository's scripts at `examples_ref` | `swaleio/python-3-13` | `cpu-4` |
+| Fetch this repository's scripts at `examples_ref` | `swaleio/git-clone` | `cpu-4` |
 | Fetch the model | `swaleio/hf-download` | `cpu-4` |
 | Build the train and eval pairs | `swaleio/duckdb` | `cpu-4` |
 | Train with multiple-negatives ranking loss ([`train.py`](train.py)) | `swaleio/transformers` | `a100-1` |
@@ -32,7 +32,7 @@ either.
 | `anchor_column` | `question` | Column holding the query side of each pair. |
 | `positive_column` | `answer` | Column holding the text that answers it. |
 | `epochs` | `1` | Training epochs. |
-| `examples_ref` | `main` | Branch, tag or commit of this repository whose scripts run. |
+| `examples_ref` | `main` | Branch, tag or full commit SHA of this repository whose scripts run. |
 | `hub_repo` | empty | Hub model repo to upload the model to. |
 
 The download and the upload read the secret `hf_token`.
