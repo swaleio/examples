@@ -16,11 +16,10 @@ categorical features directly, with no encoding step.
 **What stays one script:** training, which is a single scikit-learn `fit()`.
 
 The default predicts whether a person's income is over $50,000 from census
-data, reaching an accuracy of about 0.87 and a ROC AUC of about 0.93. For
-regression, run it with `data` set to
+data. For regression, run it with `data` set to
 `hf://datasets/gvlassis/california_housing/data/train-00000-of-00001.parquet`,
 `target` to `MedHouseVal` and `task` to `regression`, which predicts house
-values with an R² of about 0.85.
+values.
 
 ## Inputs
 

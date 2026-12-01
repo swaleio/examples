@@ -17,10 +17,9 @@ labels, a last step measures agreement and prints a confusion table.
 
 Every step is its own task; only labelling holds a GPU.
 
-A small model asked cold does poorly on a specialised task: on the beans test
-split, `Qwen2-VL-2B-Instruct` calls almost every leaf healthy and agrees with
-the labels about a third of the time. Use a larger model, or fine-tune one with
-the [image classification](../image-classification) workflow.
+For a specialised task, a small model asked cold may label poorly. Use a larger
+model, or fine-tune one with the
+[image classification](../image-classification) workflow.
 
 ## Inputs
 
