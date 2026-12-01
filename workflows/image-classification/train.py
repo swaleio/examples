@@ -47,8 +47,8 @@ def main():
             eval_strategy="epoch",
             save_strategy="no",
             bf16=True,
-            # The pixels are already prepared and memory-mapped. Worker processes would hand
-            # batches over through /dev/shm, which a container keeps small by default.
+            # The pixels are already prepared and memory-mapped, so reading a batch is quick
+            # and needs no worker processes.
             dataloader_num_workers=0,
             remove_unused_columns=False,
             report_to="none",
