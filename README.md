@@ -15,12 +15,17 @@ full SHA to keep a workflow's scripts fixed.
 
 ## Running a workflow
 
-1. Add it to a project, with the CLI or with **Add Workflow → Import from
-   GitHub** in the app:
+1. Clone this repository, or download a workflow's `workflow.yaml`, and add it
+   to a project with the CLI or with **Add Workflow → Upload File** in the app:
 
    ```sh
    swale workflow create --project-name my-project --file workflows/generate-responses/workflow.yaml
    ```
+
+   **Import from GitHub** reads only repositories on GitHub accounts that the
+   Swale GitHub App is installed on and that your GitHub user can access, so it
+   cannot read this repository. To import a workflow from GitHub instead, fork
+   this repository to such an account and import it from your fork.
 
 2. Workflows that download gated models or upload to the Hugging Face Hub read
    a secret named `hf_token`; uploading needs a token with write access. Every
@@ -96,7 +101,7 @@ tools/check_workflows.py         the check CI runs on every workflow
 |----------|--------------|-----------|
 | [merge-models](workflows/merge-models) | Merges two fine-tunes with mergekit and scores all three | lm-eval |
 | [quantize-and-pick](workflows/quantize-and-pick) | Quantizes to several presets and keeps the smallest good one | llama.cpp |
-| [serve-gguf](workflows/serve-gguf) | Serves a GGUF model with llama.cpp and asks it questions | none by default |
+| [score-gguf](workflows/score-gguf) | Scores a GGUF model's maths answers on a CPU, with parallel clients | none by default |
 
 ### Training task-specific models with scripts
 
