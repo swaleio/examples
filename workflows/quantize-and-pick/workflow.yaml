@@ -1,0 +1,165 @@
+name: Quantize and pick
+description: Converts a model to GGUF, quantizes it to several presets in parallel, measures each preset's perplexity and speed, and uploads the smallest one within a perplexity budget.
+compute_type: cpu-4
+
+inputs:
+  model:
+    description: Hub repo id of the model to quantize.
+    default: Qwen/Qwen2.5-1.5B-Instruct
+  presets:
+    description: llama.cpp quantization presets to try, as a JSON array.
+    default: '["Q3_K_M", "Q4_K_M", "Q5_K_M", "Q6_K", "Q8_0"]'
+  max_increase:
+    description: Largest perplexity increase over the 16-bit file that the chosen preset may have, in percent.
+    default: "5"
+  hub_repo:
+    description: Hub model repo to upload the chosen file to, as namespace/name. Leave empty to keep it on the workspace only.
+    default: ""
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch:
+        name: Fetch the model
+        uses: swaleio/hf-download
+        args:
+          repo: ${{inputs.model}}
+          dest: ${{env.WORKFLOW_STORAGE}}/hf
+          token: ${{secrets.hf_token}}
+
+      text:
+        name: Write the measuring text
+        uses: swaleio/duckdb
+        args:
+          sql: |
+            COPY (SELECT question || ' ' || answer
+                  FROM 'hf://datasets/openai/gsm8k/main/test-*.parquet' LIMIT 300)
+              TO '${{env.WORKFLOW_STORAGE}}/measure.txt' (FORMAT csv, HEADER false, QUOTE '', DELIMITER '\t');
+
+      make_dirs:
+        name: Make output folders
+        uses: swaleio/bash
+        args:
+          script: mkdir -p "$WORKFLOW_STORAGE/gguf" "$WORKFLOW_STORAGE/logs" "$WORKFLOW_STORAGE/release"
+
+      convert:
+        name: Convert to a 16-bit GGUF file
+        uses: swaleio/llamacpp-convert
+        start_on:
+          - fetch
+          - make_dirs
+        args:
+          model_dir: ${{env.WORKFLOW_STORAGE}}/hf
+          outfile: ${{env.WORKFLOW_STORAGE}}/gguf/model-16bit.gguf
+
+      measure_16bit:
+        name: Measure the 16-bit file
+        uses: swaleio/llamacpp-perplexity
+        compute_type: a100-1
+        start_on:
+          - convert
+          - text
+        args:
+          model: ${{env.WORKFLOW_STORAGE}}/gguf/model-16bit.gguf
+          text_file: ${{env.WORKFLOW_STORAGE}}/measure.txt
+          log_file: ${{env.WORKFLOW_STORAGE}}/logs/16bit.log
+
+      each_preset:
+        name: Quantize and measure each preset
+        start_on:
+          - convert
+          - text
+        for_each:
+          items: ${{inputs.presets}}
+          block: one_preset
+
+      pick:
+        name: Pick the preset
+        uses: swaleio/duckdb
+        start_on:
+          - measure_16bit
+          - each_preset
+        args:
+          sql: |
+            -- llama-perplexity ends its log with "Final estimate: PPL = <number> +/- <error>".
+            CREATE TABLE measured AS
+              SELECT regexp_extract(filename, '/([^/]+)\.log$', 1) AS preset,
+                     regexp_extract(content, 'Final estimate: PPL = ([0-9.]+)', 1)::DOUBLE AS perplexity
+              FROM read_text('${{env.WORKFLOW_STORAGE}}/logs/*.log');
+            CREATE TABLE sizes AS
+              SELECT regexp_extract(filename, 'model-([^/]+)\.gguf$', 1) AS preset, round(size / 1e6) AS megabytes
+              FROM read_blob('${{env.WORKFLOW_STORAGE}}/gguf/*.gguf');
+            CREATE TABLE compared AS
+              SELECT m.preset, s.megabytes, m.perplexity,
+                     round(100 * (m.perplexity / (SELECT perplexity FROM measured WHERE preset = '16bit') - 1), 2) AS increase_percent
+              FROM measured m JOIN sizes s USING (preset)
+              ORDER BY s.megabytes;
+            SELECT * FROM compared;
+            CREATE TABLE chosen AS
+              SELECT preset FROM compared
+              WHERE preset <> '16bit' AND increase_percent <= ${{inputs.max_increase}}
+              ORDER BY megabytes LIMIT 1;
+            SELECT preset AS chosen FROM chosen;
+            COPY (SELECT 'model-' || preset || '.gguf' FROM chosen)
+              TO '${{env.WORKFLOW_STORAGE}}/chosen.txt' (FORMAT csv, HEADER false, QUOTE '');
+
+      stage:
+        name: Stage the chosen file
+        uses: swaleio/bash
+        start_on:
+          - pick
+        args:
+          script: |
+            set -euo pipefail
+            chosen=$(cat "$WORKFLOW_STORAGE/chosen.txt")
+            [ -n "$chosen" ] || { echo "no preset is within ${{inputs.max_increase}}% of the 16-bit perplexity" >&2; exit 1; }
+            cp "$WORKFLOW_STORAGE/gguf/$chosen" "$WORKFLOW_STORAGE/release/"
+            echo "chosen: $chosen"
+
+      publish:
+        name: Upload when asked
+        start_on:
+          - stage
+        if:
+          condition: ${{inputs.hub_repo}}
+          true: upload
+
+  one_preset:
+    tasks:
+      quantize:
+        name: Quantize
+        uses: swaleio/llamacpp-quantize
+        args:
+          input_gguf: ${{env.WORKFLOW_STORAGE}}/gguf/model-16bit.gguf
+          output_gguf: ${{env.WORKFLOW_STORAGE}}/gguf/model-${{tasks.each_preset.for_each.item}}.gguf
+          preset: ${{tasks.each_preset.for_each.item}}
+      measure:
+        name: Measure perplexity
+        uses: swaleio/llamacpp-perplexity
+        compute_type: a100-1
+        start_on:
+          - quantize
+        args:
+          model: ${{env.WORKFLOW_STORAGE}}/gguf/model-${{tasks.each_preset.for_each.item}}.gguf
+          text_file: ${{env.WORKFLOW_STORAGE}}/measure.txt
+          log_file: ${{env.WORKFLOW_STORAGE}}/logs/${{tasks.each_preset.for_each.item}}.log
+      bench:
+        name: Benchmark speed
+        uses: swaleio/llamacpp-bench
+        compute_type: a100-1
+        start_on:
+          - quantize
+        args:
+          model: ${{env.WORKFLOW_STORAGE}}/gguf/model-${{tasks.each_preset.for_each.item}}.gguf
+
+  upload:
+    tasks:
+      upload_gguf:
+        name: Upload to the Hub
+        uses: swaleio/hf-upload
+        args:
+          repo: ${{inputs.hub_repo}}
+          source: ${{env.WORKFLOW_STORAGE}}/release
+          token: ${{secrets.hf_token}}

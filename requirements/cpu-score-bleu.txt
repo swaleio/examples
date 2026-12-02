@@ -1,0 +1,3 @@
+# What the translation score step installs into the python-3-13 task.
+sacrebleu==2.6.0
+pyarrow==26.0.1

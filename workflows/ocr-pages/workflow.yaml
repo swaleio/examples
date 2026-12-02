@@ -1,0 +1,104 @@
+name: OCR pages with a vision-language model
+description: Renders each page of a PDF to an image and has a vision-language model transcribe every page to Markdown, then joins the pages into one document.
+compute_type: cpu-4
+
+inputs:
+  pdf_url:
+    description: URL of the PDF to transcribe.
+    default: https://arxiv.org/pdf/2408.09869v5
+  model:
+    description: Hub repo id of the vision-language model that reads the pages.
+    default: Qwen/Qwen3-VL-2B-Instruct
+  dpi:
+    description: Resolution the pages are rendered at.
+    default: "110"
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch_model:
+        name: Fetch model
+        uses: swaleio/hf-download
+        args:
+          repo: ${{inputs.model}}
+          dest: ${{env.WORKFLOW_STORAGE}}/model
+          token: ${{secrets.hf_token}}
+
+      fetch_pdf:
+        name: Fetch PDF
+        uses: swaleio/http-request
+        args:
+          url: ${{inputs.pdf_url}}
+          expected_status: "200"
+          response_path: ${{env.WORKFLOW_STORAGE}}/document.pdf
+
+      render:
+        name: Render pages
+        uses: swaleio/python-3-13
+        start_on:
+          - fetch_pdf
+        args:
+          script: |
+            import os, subprocess, sys
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
+                            "pypdfium2==5.15.2", "pillow==13.0.0"], check=True)
+            sys.path.insert(0, "/tmp/deps")
+            import pypdfium2 as pdfium
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            out = os.path.join(storage, "pages")
+            os.makedirs(out, exist_ok=True)
+            pdf = pdfium.PdfDocument(os.path.join(storage, "document.pdf"))
+            for number, page in enumerate(pdf, 1):
+                page.render(scale=${{inputs.dpi}} / 72).to_pil().save(os.path.join(out, f"{number:04d}.png"))
+            print(f"rendered {len(pdf)} pages")
+
+      requests:
+        name: Write page requests
+        uses: swaleio/duckdb
+        start_on:
+          - render
+        args:
+          sql: |
+            COPY (
+              SELECT 'page-' || regexp_extract(filename, '(\d+)\.png$', 1) AS custom_id,
+                     'POST' AS method, '/v1/chat/completions' AS url,
+                     {'model': '${{env.WORKFLOW_STORAGE}}/model',
+                      'messages': [{'role': 'user', 'content': [
+                        {'type': 'image_url', 'image_url': {'url': 'data:image/png;base64,' || base64(content)}},
+                        {'type': 'text', 'text': 'Read this page and write out all of its text as plain Markdown, in reading order, with its headings, lists and tables. Do not use LaTeX. Write nothing else.'}]}],
+                      'max_tokens': 4096, 'temperature': 0, 'repetition_penalty': 1.05} AS body
+              FROM read_blob('${{env.WORKFLOW_STORAGE}}/pages/*.png')
+            ) TO '${{env.WORKFLOW_STORAGE}}/requests.jsonl' (FORMAT json);
+            SELECT count(*) AS pages FROM read_blob('${{env.WORKFLOW_STORAGE}}/pages/*.png');
+
+      transcribe:
+        name: Transcribe pages
+        uses: swaleio/vllm-batch
+        compute_type: a100-1
+        start_on:
+          - fetch_model
+          - requests
+        args:
+          model: ${{env.WORKFLOW_STORAGE}}/model
+          input_file: ${{env.WORKFLOW_STORAGE}}/requests.jsonl
+          output_file: ${{env.WORKFLOW_STORAGE}}/pages.jsonl
+
+      assemble:
+        name: Assemble document
+        uses: swaleio/duckdb
+        start_on:
+          - transcribe
+        args:
+          sql: |
+            CREATE TABLE pages AS
+              SELECT custom_id AS page,
+                     response.body.choices[1].message.content AS markdown,
+                     response.body.choices[1].finish_reason AS finish_reason
+              FROM read_json('${{env.WORKFLOW_STORAGE}}/pages.jsonl') ORDER BY page;
+            COPY pages TO '${{env.WORKFLOW_STORAGE}}/pages.parquet' (FORMAT parquet);
+            COPY (SELECT string_agg(markdown, chr(10) || chr(10) || '---' || chr(10) || chr(10) ORDER BY page) FROM pages)
+              TO '${{env.WORKFLOW_STORAGE}}/document.md' (FORMAT csv, HEADER false, QUOTE '', ESCAPE '');
+            SELECT page, finish_reason, length(markdown) AS characters FROM pages;

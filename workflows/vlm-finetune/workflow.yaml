@@ -1,0 +1,198 @@
+name: Fine-tune a vision-language model
+description: Fine-tunes a small vision-language model to answer a question about images with TRL, then has the base and the fine-tuned model answer held-out images through vLLM and compares their accuracy.
+compute_type: cpu-4
+
+inputs:
+  model:
+    description: Hub repo id of the vision-language model to fine-tune. All of its weights are trained.
+    default: HuggingFaceTB/SmolVLM-256M-Instruct
+  train_data:
+    description: Parquet file or glob of training images with a Hugging Face Image column and a label column, as a DuckDB path.
+    default: hf://datasets/AI-Lab-Makerere/beans/data/train-00000-of-00001.parquet
+  eval_data:
+    description: Parquet file or glob of evaluation images, as a DuckDB path.
+    default: hf://datasets/AI-Lab-Makerere/beans/data/test-00000-of-00001.parquet
+  labels:
+    description: Label names, separated by commas, in label-number order; the model learns to answer with them.
+    default: angular_leaf_spot,bean_rust,healthy
+  question:
+    description: The question asked about every image.
+    default: What does this bean leaf show? Answer angular_leaf_spot, bean_rust or healthy.
+  epochs:
+    description: Training epochs.
+    default: "3"
+  examples_ref:
+    description: Branch, tag or full commit SHA of swaleio/examples whose scripts run.
+    default: main
+  hub_repo:
+    description: Hub model repo to upload the fine-tuned model to, as namespace/name. Leave empty to keep it on the workspace only.
+    default: ""
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch_scripts:
+        name: Fetch the example scripts
+        uses: swaleio/git-clone
+        args:
+          repository_url: https://github.com/swaleio/examples.git
+          revision: ${{inputs.examples_ref}}
+          dest: ${{env.WORKFLOW_STORAGE}}/examples
+
+      fetch_model:
+        name: Fetch the base model
+        uses: swaleio/hf-download
+        args:
+          repo: ${{inputs.model}}
+          dest: ${{env.WORKFLOW_STORAGE}}/base-model
+          token: ${{secrets.hf_token}}
+
+      copy_data:
+        name: Copy the image splits
+        uses: swaleio/duckdb
+        args:
+          sql: |
+            COPY (SELECT * FROM '${{inputs.train_data}}') TO '${{env.WORKFLOW_STORAGE}}/train-images.parquet' (FORMAT parquet);
+            COPY (SELECT row_number() OVER () - 1 AS id, * FROM '${{inputs.eval_data}}')
+              TO '${{env.WORKFLOW_STORAGE}}/eval-images.parquet' (FORMAT parquet);
+            SELECT (SELECT count(*) FROM '${{env.WORKFLOW_STORAGE}}/train-images.parquet') AS train_images,
+                   (SELECT count(*) FROM '${{env.WORKFLOW_STORAGE}}/eval-images.parquet') AS eval_images;
+
+      prepare:
+        name: Turn images into chat rows
+        uses: swaleio/python-3-13
+        start_on:
+          - fetch_scripts
+          - copy_data
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            examples = f"{storage}/examples"
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
+                            "-r", f"{examples}/requirements/cpu-chat-images.txt"], check=True)
+            subprocess.run([sys.executable, f"{examples}/workflows/vlm-finetune/prepare.py",
+                            "--data", f"{storage}/train-images.parquet", "--labels", "${{inputs.labels}}",
+                            "--question", """${{inputs.question}}""", "--output", f"{storage}/train-chat.parquet"],
+                           env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
+
+      write_config:
+        name: Write training config
+        uses: swaleio/bash
+        args:
+          script: |
+            cat > "$WORKFLOW_STORAGE/sft.yaml" <<EOF
+            model_name_or_path: ${{inputs.model}}
+            datasets:
+              - path: parquet
+                data_files: $WORKFLOW_STORAGE/train-chat.parquet
+                split: train
+            learning_rate: 5.0e-5
+            num_train_epochs: ${{inputs.epochs}}
+            per_device_train_batch_size: 8
+            gradient_accumulation_steps: 2
+            max_length: null
+            bf16: true
+            report_to: none
+            save_strategy: "no"
+            output_dir: $WORKFLOW_STORAGE/model
+            EOF
+
+      train:
+        name: Fine-tune
+        uses: swaleio/trl-sft
+        compute_type: a100-1
+        start_on:
+          - prepare
+          - write_config
+        args:
+          config: ${{env.WORKFLOW_STORAGE}}/sft.yaml
+          token: ${{secrets.hf_token}}
+
+      requests:
+        name: Write the eval requests
+        uses: swaleio/duckdb
+        start_on:
+          - copy_data
+        args:
+          sql: |
+            CREATE TABLE prompts AS
+              SELECT 'img-' || lpad(id::VARCHAR, 5, '0') AS custom_id,
+                     [{'role': 'user', 'content': [
+                       {'type': 'image_url', 'image_url': {'url': 'data:image/jpeg;base64,' || base64(image.bytes)}},
+                       {'type': 'text', 'text': $$${{inputs.question}}$$}]}] AS messages
+              FROM '${{env.WORKFLOW_STORAGE}}/eval-images.parquet';
+            COPY (SELECT custom_id, 'POST' AS method, '/v1/chat/completions' AS url,
+                         {'model': '${{env.WORKFLOW_STORAGE}}/base-model', 'messages': messages, 'max_tokens': 16, 'temperature': 0,
+                          'structured_outputs': {'choice': string_split($$${{inputs.labels}}$$, ',')}} AS body FROM prompts)
+              TO '${{env.WORKFLOW_STORAGE}}/requests-base.jsonl' (FORMAT json);
+            COPY (SELECT custom_id, 'POST' AS method, '/v1/chat/completions' AS url,
+                         {'model': '${{env.WORKFLOW_STORAGE}}/model', 'messages': messages, 'max_tokens': 16, 'temperature': 0,
+                          'structured_outputs': {'choice': string_split($$${{inputs.labels}}$$, ',')}} AS body FROM prompts)
+              TO '${{env.WORKFLOW_STORAGE}}/requests-tuned.jsonl' (FORMAT json);
+
+      answer_base:
+        name: Answer with the base model
+        uses: swaleio/vllm-batch
+        compute_type: a100-1
+        start_on:
+          - fetch_model
+          - requests
+        args:
+          model: ${{env.WORKFLOW_STORAGE}}/base-model
+          input_file: ${{env.WORKFLOW_STORAGE}}/requests-base.jsonl
+          output_file: ${{env.WORKFLOW_STORAGE}}/answers-base.jsonl
+
+      answer_tuned:
+        name: Answer with the fine-tuned model
+        uses: swaleio/vllm-batch
+        compute_type: a100-1
+        start_on:
+          - train
+          - requests
+        args:
+          model: ${{env.WORKFLOW_STORAGE}}/model
+          input_file: ${{env.WORKFLOW_STORAGE}}/requests-tuned.jsonl
+          output_file: ${{env.WORKFLOW_STORAGE}}/answers-tuned.jsonl
+
+      compare:
+        name: Compare accuracy
+        uses: swaleio/duckdb
+        start_on:
+          - answer_base
+          - answer_tuned
+        args:
+          sql: |
+            CREATE TABLE gold AS
+              SELECT 'img-' || lpad(id::VARCHAR, 5, '0') AS custom_id,
+                     string_split($$${{inputs.labels}}$$, ',')[labels + 1] AS label
+              FROM '${{env.WORKFLOW_STORAGE}}/eval-images.parquet';
+            CREATE TABLE answers AS
+              SELECT 'base' AS model, custom_id, trim(response.body.choices[1].message.content) AS answer
+                FROM read_json('${{env.WORKFLOW_STORAGE}}/answers-base.jsonl')
+              UNION ALL
+              SELECT 'fine-tuned', custom_id, trim(response.body.choices[1].message.content)
+                FROM read_json('${{env.WORKFLOW_STORAGE}}/answers-tuned.jsonl');
+            SELECT a.model, count(*) AS images, round(avg((a.answer = g.label)::INT), 4) AS accuracy
+              FROM answers a JOIN gold g USING (custom_id) GROUP BY a.model ORDER BY a.model;
+
+      publish:
+        name: Upload when asked
+        start_on:
+          - compare
+        if:
+          condition: ${{inputs.hub_repo}}
+          true: upload
+
+  upload:
+    tasks:
+      upload_model:
+        name: Upload to the Hub
+        uses: swaleio/hf-upload
+        args:
+          repo: ${{inputs.hub_repo}}
+          source: ${{env.WORKFLOW_STORAGE}}/model
+          token: ${{secrets.hf_token}}

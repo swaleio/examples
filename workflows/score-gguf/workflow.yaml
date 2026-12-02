@@ -1,0 +1,140 @@
+name: Score a GGUF model on a CPU
+description: Serves a quantized GGUF model with llama.cpp on a CPU, has several client tasks answer GSM8K maths questions through it in parallel, one per shard, and reports the model's accuracy and speed.
+compute_type: cpu-4
+
+inputs:
+  repo:
+    description: Hub repo id holding the GGUF file.
+    default: Qwen/Qwen2.5-1.5B-Instruct-GGUF
+  file:
+    description: The GGUF file to score.
+    default: qwen2.5-1.5b-instruct-q4_k_m.gguf
+  questions:
+    description: Number of questions from GSM8K's test split to answer.
+    default: "200"
+  shards:
+    description: The client shards, as a JSON array; one client task runs per element and answers every nth question. The server answers 4 requests at once, so more than 4 shards only queue.
+    default: '["0", "1", "2", "3"]'
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch:
+        name: Fetch the GGUF file
+        uses: swaleio/hf-download
+        args:
+          repo: ${{inputs.repo}}
+          include: ${{inputs.file}}
+          dest: ${{env.WORKFLOW_STORAGE}}/gguf
+          token: ${{secrets.hf_token}}
+
+      split:
+        name: Split the questions into shards
+        uses: swaleio/duckdb
+        args:
+          sql: |
+            -- The reference answer is the number after #### in GSM8K's worked answers.
+            CREATE TABLE questions AS
+              SELECT row_number() OVER () - 1 AS id, question,
+                     replace(trim(split_part(answer, '####', 2)), ',', '') AS reference
+              FROM 'hf://datasets/openai/gsm8k/main/test-*.parquet'
+              LIMIT ${{inputs.questions}};
+            CREATE TABLE sharded AS
+              SELECT id, question, id % json_array_length($$${{inputs.shards}}$$) AS shard FROM questions;
+            COPY sharded TO '${{env.WORKFLOW_STORAGE}}/shards' (FORMAT json, PARTITION_BY (shard), OVERWRITE_OR_IGNORE);
+            COPY questions TO '${{env.WORKFLOW_STORAGE}}/questions.parquet' (FORMAT parquet);
+            SELECT shard, count(*) AS questions FROM sharded GROUP BY shard ORDER BY shard;
+
+      serve:
+        name: Serve the model
+        uses: swaleio/llamacpp-server
+        compute_type: cpu-16
+        start_on:
+          - fetch
+        terminate_on:
+          - each_shard
+        args:
+          model: ${{env.WORKFLOW_STORAGE}}/gguf/${{inputs.file}}
+          ctx_size: "8192"
+
+      wait_ready:
+        name: Wait for the server
+        uses: swaleio/http-request
+        start_on:
+          - serve
+        args:
+          url: http://${{tasks.serve.ip-address}}:9931/health
+          retry: "360"
+          retry_delay: "5"
+          expected_status: "200"
+
+      each_shard:
+        name: Answer each shard
+        start_on:
+          - wait_ready
+          - split
+        for_each:
+          items: ${{inputs.shards}}
+          block: answer_shard
+
+      score:
+        name: Score the answers
+        uses: swaleio/duckdb
+        start_on:
+          - each_shard
+        args:
+          sql: |
+            -- The model's answer is the number in its last \boxed{}, or else the last number
+            -- in its reply.
+            CREATE TABLE scored AS
+              SELECT q.id, q.question, q.reference, a.reply, a.completion_tokens, a.started, a.finished,
+                     regexp_extract_all(a.reply, '\\boxed\{([^}]*)\}', 1)[-1] AS boxed,
+                     replace(coalesce(nullif(regexp_extract(boxed, '-?[0-9][0-9,]*(\.[0-9]+)?'), ''),
+                                      regexp_extract_all(a.reply, '-?[0-9][0-9,]*(\.[0-9]+)?')[-1]), ',', '') AS predicted,
+                     coalesce(TRY_CAST(predicted AS DOUBLE) = TRY_CAST(q.reference AS DOUBLE), false) AS correct
+              FROM '${{env.WORKFLOW_STORAGE}}/questions.parquet' q
+              JOIN read_json('${{env.WORKFLOW_STORAGE}}/answers/*.jsonl') a USING (id)
+              ORDER BY q.id;
+            COPY scored TO '${{env.WORKFLOW_STORAGE}}/scored.parquet' (FORMAT parquet);
+            SELECT count(*) AS questions,
+                   round(100.0 * avg(correct::INT), 1) AS accuracy_percent,
+                   round(100.0 * avg((boxed IS NOT NULL)::INT), 1) AS boxed_percent,
+                   sum(completion_tokens) AS tokens,
+                   round(max(finished) - min(started)) AS seconds,
+                   round(sum(completion_tokens) / (max(finished) - min(started)), 1) AS tokens_per_second
+              FROM scored;
+
+  answer_shard:
+    tasks:
+      answer:
+        name: Answer the shard
+        uses: swaleio/python-3-13
+        args:
+          script: |
+            import glob, json, os, time, urllib.request
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            shard = "${{tasks.each_shard.for_each.item}}"
+            server = "http://${{tasks.serve.ip-address}}:9931/v1/chat/completions"
+            os.makedirs(f"{storage}/answers", exist_ok=True)
+            rows = []
+            for path in glob.glob(f"{storage}/shards/shard={shard}/*.json"):
+                with open(path) as f:
+                    rows += [json.loads(line) for line in f if line.strip()]
+
+            with open(f"{storage}/answers/{shard}.jsonl", "w") as out:
+                for row in rows:
+                    prompt = row["question"] + "\nPlease reason step by step, and put your final answer within \\boxed{}."
+                    body = json.dumps({"messages": [{"role": "user", "content": prompt}],
+                                       "max_tokens": 512, "temperature": 0}).encode()
+                    request = urllib.request.Request(server, body, {"Content-Type": "application/json"})
+                    started = time.time()
+                    with urllib.request.urlopen(request, timeout=600) as response:
+                        answer = json.load(response)
+                    out.write(json.dumps({"id": row["id"],
+                                          "reply": answer["choices"][0]["message"]["content"],
+                                          "completion_tokens": answer["usage"]["completion_tokens"],
+                                          "started": started, "finished": time.time()}) + "\n")
+            print(f"shard {shard}: answered {len(rows)} questions")

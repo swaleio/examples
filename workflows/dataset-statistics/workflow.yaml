@@ -1,0 +1,88 @@
+name: Profile filter and re-pack a dataset
+description: Profiles a Parquet dataset's columns, drops exact duplicates and rows outside a length range, and re-packs the rest into evenly sized Parquet files.
+compute_type: cpu-4
+
+inputs:
+  dataset:
+    description: Parquet file or glob, as a DuckDB path such as hf://datasets/<owner>/<dataset>/<file>.
+    default: hf://datasets/HuggingFaceH4/ultrafeedback_binarized/data/train_sft-*.parquet
+  text_column:
+    description: Column whose duplicates are dropped and whose length is filtered on.
+    default: prompt
+  min_chars:
+    description: Shortest text to keep, in characters.
+    default: "20"
+  max_chars:
+    description: Longest text to keep, in characters.
+    default: "4000"
+  rows_per_file:
+    description: Rows in each output Parquet file, roughly.
+    default: "20000"
+  hub_repo:
+    description: Hub dataset repo to upload the files to, as namespace/name. Leave empty to keep them on the workspace only.
+    default: ""
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      profile:
+        name: Profile
+        uses: swaleio/duckdb
+        args:
+          sql: |
+            CREATE TABLE source AS SELECT * FROM '${{inputs.dataset}}';
+            SUMMARIZE source;
+            SELECT count(*) AS rows,
+                   count(DISTINCT "${{inputs.text_column}}") AS distinct_texts,
+                   min(length("${{inputs.text_column}}")) AS shortest,
+                   round(median(length("${{inputs.text_column}}"))) AS median_length,
+                   max(length("${{inputs.text_column}}")) AS longest
+              FROM source;
+            SELECT (length("${{inputs.text_column}}") // 500) * 500 AS length_from, count(*) AS rows
+              FROM source GROUP BY ALL ORDER BY length_from LIMIT 20;
+
+      filter_and_pack:
+        name: Filter and re-pack
+        uses: swaleio/duckdb
+        start_on:
+          - profile
+        args:
+          sql: |
+            CREATE TABLE kept AS
+              SELECT * EXCLUDE (copy) FROM (
+                SELECT *, row_number() OVER (PARTITION BY "${{inputs.text_column}}" ORDER BY "${{inputs.text_column}}") AS copy
+                FROM '${{inputs.dataset}}'
+                WHERE length("${{inputs.text_column}}") BETWEEN ${{inputs.min_chars}} AND ${{inputs.max_chars}})
+              WHERE copy = 1;
+            SELECT count(*) AS kept FROM kept;
+            -- One row group of about rows_per_file rows per file, written single-threaded
+            -- so the files fill in order.
+            SET threads = 1;
+            COPY kept TO '${{env.WORKFLOW_STORAGE}}/packed'
+              (FORMAT parquet, ROW_GROUP_SIZE ${{inputs.rows_per_file}}, ROW_GROUPS_PER_FILE 1,
+               FILENAME_PATTERN 'train-{i}', OVERWRITE_OR_IGNORE);
+            SELECT parse_filename(filename) AS file, count(*) AS rows
+              FROM read_parquet('${{env.WORKFLOW_STORAGE}}/packed/*.parquet', filename = true)
+              GROUP BY ALL ORDER BY file;
+
+      publish:
+        name: Upload when asked
+        start_on:
+          - filter_and_pack
+        if:
+          condition: ${{inputs.hub_repo}}
+          true: upload
+
+  upload:
+    tasks:
+      upload_files:
+        name: Upload to the Hub
+        uses: swaleio/hf-upload
+        args:
+          repo: ${{inputs.hub_repo}}
+          repo_type: dataset
+          source: ${{env.WORKFLOW_STORAGE}}/packed
+          path_in_repo: data
+          token: ${{secrets.hf_token}}

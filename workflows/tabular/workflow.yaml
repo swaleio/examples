@@ -1,0 +1,109 @@
+name: Tabular classification and regression
+description: Profiles a table and splits it with SQL, trains a gradient-boosted trees model with scikit-learn, and evaluates it on held-out rows, all on CPUs.
+compute_type: cpu-4
+
+inputs:
+  data:
+    description: CSV or Parquet file of the table, as a DuckDB path.
+    default: hf://datasets/scikit-learn/adult-census-income/adult.csv
+  target:
+    description: Column to predict.
+    default: income
+  task:
+    description: classification for a class column, regression for a number.
+    default: classification
+  test_percent:
+    description: Percentage of rows held out for evaluation.
+    default: "20"
+  examples_ref:
+    description: Branch, tag or full commit SHA of swaleio/examples whose scripts run.
+    default: main
+  hub_repo:
+    description: Hub model repo to upload the model to, as namespace/name. Leave empty to keep it on the workspace only.
+    default: ""
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch_scripts:
+        name: Fetch the example scripts
+        uses: swaleio/git-clone
+        args:
+          repository_url: https://github.com/swaleio/examples.git
+          revision: ${{inputs.examples_ref}}
+          dest: ${{env.WORKFLOW_STORAGE}}/examples
+
+      profile_and_split:
+        name: Profile and split
+        uses: swaleio/duckdb
+        args:
+          sql: |
+            CREATE TABLE source AS SELECT * FROM '${{inputs.data}}';
+            SUMMARIZE source;
+            SELECT "${{inputs.target}}", count(*) AS rows FROM source GROUP BY ALL ORDER BY rows DESC LIMIT 20;
+            -- A row's hash decides its split, so a rerun splits the same way.
+            CREATE TABLE split AS
+              SELECT *, hash(row_number() OVER ()) % 100 < ${{inputs.test_percent}} AS held_out FROM source;
+            COPY (SELECT * EXCLUDE (held_out) FROM split WHERE NOT held_out)
+              TO '${{env.WORKFLOW_STORAGE}}/train.parquet' (FORMAT parquet);
+            COPY (SELECT * EXCLUDE (held_out) FROM split WHERE held_out)
+              TO '${{env.WORKFLOW_STORAGE}}/test.parquet' (FORMAT parquet);
+            SELECT held_out, count(*) AS rows FROM split GROUP BY ALL;
+
+      train:
+        name: Train
+        uses: swaleio/python-3-13
+        start_on:
+          - fetch_scripts
+          - profile_and_split
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            examples = f"{storage}/examples"
+            os.makedirs(f"{storage}/model", exist_ok=True)
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
+                            "-r", f"{examples}/requirements/cpu-tabular.txt"], check=True)
+            subprocess.run([sys.executable, f"{examples}/workflows/tabular/train.py",
+                            "--train", f"{storage}/train.parquet", "--target", "${{inputs.target}}",
+                            "--task", "${{inputs.task}}", "--output", f"{storage}/model"],
+                           env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
+
+      evaluate:
+        name: Evaluate
+        uses: swaleio/python-3-13
+        start_on:
+          - train
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            examples = f"{storage}/examples"
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
+                            "-r", f"{examples}/requirements/cpu-tabular.txt"], check=True)
+            subprocess.run([sys.executable, f"{examples}/workflows/tabular/evaluate.py",
+                            "--model", f"{storage}/model", "--test", f"{storage}/test.parquet",
+                            "--output", f"{storage}/metrics.json", "--predictions", f"{storage}/predictions.parquet"],
+                           env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
+
+      publish:
+        name: Upload when asked
+        start_on:
+          - evaluate
+        if:
+          condition: ${{inputs.hub_repo}}
+          true: upload
+
+  upload:
+    tasks:
+      upload_model:
+        name: Upload to the Hub
+        uses: swaleio/hf-upload
+        args:
+          repo: ${{inputs.hub_repo}}
+          source: ${{env.WORKFLOW_STORAGE}}/model
+          token: ${{secrets.hf_token}}

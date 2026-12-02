@@ -1,0 +1,101 @@
+name: Train then serve
+description: Fine-tunes a small chat model with TRL, serves the result through vLLM's OpenAI-compatible server, and checks it answers.
+compute_type: cpu-4
+
+inputs:
+  model:
+    description: Hub repo id of the model to fine-tune.
+    default: Qwen/Qwen2.5-0.5B-Instruct
+  dataset:
+    description: Hub dataset with a messages column of chat turns.
+    default: HuggingFaceH4/ultrafeedback_binarized
+  split:
+    description: Split of the dataset to train on.
+    default: train_sft[:5000]
+  question:
+    description: The question the smoke test asks the served model.
+    default: In one sentence, what is supervised fine-tuning?
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      write_config:
+        name: Write training config
+        uses: swaleio/bash
+        args:
+          script: |
+            cat > "$WORKFLOW_STORAGE/sft.yaml" <<EOF
+            model_name_or_path: ${{inputs.model}}
+            datasets:
+              - path: ${{inputs.dataset}}
+                split: ${{inputs.split}}
+                columns: [messages]
+            learning_rate: 1.0e-5
+            num_train_epochs: 1
+            per_device_train_batch_size: 8
+            gradient_accumulation_steps: 2
+            max_length: 1024
+            bf16: true
+            report_to: none
+            save_strategy: "no"
+            output_dir: $WORKFLOW_STORAGE/model
+            EOF
+
+      train:
+        name: Fine-tune
+        uses: swaleio/trl-sft
+        compute_type: a100-1
+        start_on:
+          - write_config
+        args:
+          config: ${{env.WORKFLOW_STORAGE}}/sft.yaml
+          token: ${{secrets.hf_token}}
+
+      write_request:
+        name: Write the smoke-test request
+        uses: swaleio/duckdb
+        args:
+          sql: |
+            COPY (SELECT '${{env.WORKFLOW_STORAGE}}/model' AS model,
+                         [{'role': 'user', 'content': $$${{inputs.question}}$$}] AS messages,
+                         128 AS max_tokens)
+              TO '${{env.WORKFLOW_STORAGE}}/request.json' (FORMAT json);
+
+      serve:
+        name: Serve the fine-tuned model
+        uses: swaleio/vllm-serve
+        compute_type: a100-1
+        start_on:
+          - train
+        terminate_on:
+          - ask
+        args:
+          model: ${{env.WORKFLOW_STORAGE}}/model
+
+      wait_ready:
+        name: Wait for the server
+        uses: swaleio/http-request
+        start_on:
+          - serve
+        args:
+          url: http://${{tasks.serve.ip-address}}:8000/health
+          retry: "360"
+          retry_delay: "5"
+          expected_status: "200"
+
+      ask:
+        name: Ask a question
+        uses: swaleio/http-request
+        start_on:
+          - wait_ready
+          - write_request
+        args:
+          url: http://${{tasks.serve.ip-address}}:8000/v1/chat/completions
+          method: POST
+          headers: |
+            Content-Type: application/json
+          body_file: ${{env.WORKFLOW_STORAGE}}/request.json
+          expected_status: "200"
+          response_path: ${{env.WORKFLOW_STORAGE}}/answer.json

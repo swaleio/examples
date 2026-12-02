@@ -1,0 +1,10 @@
+# What the GLiNER step installs into the python-3-13 task, with their dependencies.
+# GLiNER 0.2.30 accepts Transformers below 5.23, so this step installs its own copy
+# of the stack, with the CPU build of PyTorch, rather than using the GPU image.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.14.1+cpu
+transformers==5.22.2
+gliner==0.2.30
+pyarrow==26.0.1
+# GLiNER's encoder tokenizer converts from SentencePiece, which needs protobuf.
+protobuf==7.36.2

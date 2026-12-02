@@ -1,0 +1,147 @@
+name: Token classification
+description: Fine-tunes an encoder model to tag named entities word by word, with tag alignment on a CPU, training and tagging on a GPU, and entity-level F1 computed on a CPU.
+compute_type: cpu-4
+
+inputs:
+  model:
+    description: Hub repo id of the encoder model to fine-tune; its tokenizer must accept text already split into words.
+    default: google-bert/bert-base-cased
+  train_data:
+    description: Parquet file or glob of training sentences, as a DuckDB path.
+    default: hf://datasets/adsabs/WIESP2022-NER/data/train-00000-of-00001.parquet
+  eval_data:
+    description: Parquet file or glob of evaluation sentences, as a DuckDB path.
+    default: hf://datasets/adsabs/WIESP2022-NER/data/validation-00000-of-00001.parquet
+  tokens_column:
+    description: Column holding each sentence as a list of words.
+    default: tokens
+  tags_column:
+    description: Column holding each sentence's IOB2 tags, one per word, as text such as B-Person.
+    default: ner_tags
+  epochs:
+    description: Training epochs.
+    default: "4"
+  examples_ref:
+    description: Branch, tag or full commit SHA of swaleio/examples whose scripts run.
+    default: main
+  hub_repo:
+    description: Hub model repo to upload the fine-tuned model to, as namespace/name. Leave empty to keep it on the workspace only.
+    default: ""
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch_scripts:
+        name: Fetch the example scripts
+        uses: swaleio/git-clone
+        args:
+          repository_url: https://github.com/swaleio/examples.git
+          revision: ${{inputs.examples_ref}}
+          dest: ${{env.WORKFLOW_STORAGE}}/examples
+
+      fetch_model:
+        name: Fetch the model
+        uses: swaleio/hf-download
+        args:
+          repo: ${{inputs.model}}
+          dest: ${{env.WORKFLOW_STORAGE}}/base-model
+          token: ${{secrets.hf_token}}
+
+      prepare:
+        name: Prepare the splits
+        uses: swaleio/duckdb
+        args:
+          sql: |
+            COPY (SELECT "${{inputs.tokens_column}}" AS tokens, "${{inputs.tags_column}}" AS tags FROM '${{inputs.train_data}}')
+              TO '${{env.WORKFLOW_STORAGE}}/train.parquet' (FORMAT parquet);
+            COPY (SELECT "${{inputs.tokens_column}}" AS tokens, "${{inputs.tags_column}}" AS tags FROM '${{inputs.eval_data}}')
+              TO '${{env.WORKFLOW_STORAGE}}/eval.parquet' (FORMAT parquet);
+            -- The most frequent entity types in the training split.
+            SELECT substr(tag, 3) AS entity, count(*) AS mentions
+              FROM (SELECT unnest(tags) AS tag FROM '${{env.WORKFLOW_STORAGE}}/train.parquet')
+              WHERE tag LIKE 'B-%' GROUP BY ALL ORDER BY mentions DESC LIMIT 15;
+
+      tokenize:
+        name: Tokenize and align tags
+        uses: swaleio/python-3-13
+        start_on:
+          - fetch_scripts
+          - fetch_model
+          - prepare
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            examples = f"{storage}/examples"
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
+                            "-r", f"{examples}/requirements/cpu-tokenize.txt"], check=True)
+            subprocess.run([sys.executable, f"{examples}/workflows/token-classification/preprocess.py",
+                            "--model", f"{storage}/base-model",
+                            "--train", f"{storage}/train.parquet", "--eval", f"{storage}/eval.parquet",
+                            "--output", f"{storage}/tokenized"],
+                           env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
+
+      train:
+        name: Train
+        uses: swaleio/transformers
+        compute_type: a100-1
+        start_on:
+          - tokenize
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/token-classification/train.py",
+                            "--model", f"{storage}/base-model", "--data", f"{storage}/tokenized",
+                            "--epochs", "${{inputs.epochs}}", "--output", f"{storage}/model"], check=True)
+
+      predict:
+        name: Tag the eval split
+        uses: swaleio/transformers
+        compute_type: a100-1
+        start_on:
+          - train
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/token-classification/predict.py",
+                            "--model", f"{storage}/model", "--data", f"{storage}/tokenized/eval",
+                            "--output", f"{storage}/predictions.jsonl"], check=True)
+
+      score:
+        name: Score entities
+        uses: swaleio/python-3-13
+        start_on:
+          - predict
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/token-classification/score.py",
+                            "--predictions", f"{storage}/predictions.jsonl",
+                            "--output", f"{storage}/metrics.json"], check=True)
+
+      publish:
+        name: Upload when asked
+        start_on:
+          - score
+        if:
+          condition: ${{inputs.hub_repo}}
+          true: upload
+
+  upload:
+    tasks:
+      upload_model:
+        name: Upload to the Hub
+        uses: swaleio/hf-upload
+        args:
+          repo: ${{inputs.hub_repo}}
+          source: ${{env.WORKFLOW_STORAGE}}/model
+          token: ${{secrets.hf_token}}

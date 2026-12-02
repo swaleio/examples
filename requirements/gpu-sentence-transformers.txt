@@ -1,0 +1,9 @@
+# What the sentence-transformers and SetFit GPU steps install, with pip --no-deps,
+# next to the PyTorch, Transformers and Datasets the transformers task already has.
+sentence-transformers==6.3.0
+scikit-learn==1.9.1
+scipy==1.18.1
+joblib==1.6.0
+threadpoolctl==3.8.0
+narwhals==2.30.0
+cloudpickle==3.1.3

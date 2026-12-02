@@ -1,0 +1,79 @@
+name: PDFs to a Markdown dataset
+description: Converts a list of PDFs to Markdown with Docling, one task per document, and collects the results into one Parquet dataset.
+compute_type: cpu-4
+
+inputs:
+  pdf_urls:
+    description: The PDFs to convert, as a JSON array of URLs.
+    default: '["https://arxiv.org/pdf/2408.09869v5", "https://arxiv.org/pdf/2501.17887v1", "https://arxiv.org/pdf/2305.14314v1"]'
+  hub_repo:
+    description: Hub dataset repo to upload the dataset to, as namespace/name. Leave empty to keep it on the workspace only.
+    default: ""
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      each_pdf:
+        name: Convert each PDF
+        for_each:
+          items: ${{inputs.pdf_urls}}
+          block: convert_one
+
+      collect:
+        name: Collect into a dataset
+        uses: swaleio/duckdb
+        start_on:
+          - each_pdf
+        args:
+          sql: |
+            CREATE TABLE documents AS
+              WITH urls AS (
+                SELECT unnest(from_json($$${{inputs.pdf_urls}}$$, '["VARCHAR"]')) AS url,
+                       generate_subscripts(from_json($$${{inputs.pdf_urls}}$$, '["VARCHAR"]'), 1) - 1 AS item)
+              SELECT u.url, t.content AS markdown, length(t.content) AS characters
+              FROM read_text('${{env.WORKFLOW_STORAGE}}/markdown/*.md') t
+              JOIN urls u ON regexp_extract(t.filename, '(\d+)\.md$', 1)::INT = u.item
+              ORDER BY u.item;
+            SELECT url, characters FROM documents;
+            COPY documents TO '${{env.WORKFLOW_STORAGE}}/documents.parquet' (FORMAT parquet);
+
+      publish:
+        name: Upload when asked
+        start_on:
+          - collect
+        if:
+          condition: ${{inputs.hub_repo}}
+          true: upload
+
+  convert_one:
+    tasks:
+      fetch:
+        name: Fetch PDF
+        uses: swaleio/http-request
+        args:
+          url: ${{tasks.each_pdf.for_each.item}}
+          expected_status: "200"
+          response_path: ${{env.WORKFLOW_STORAGE}}/pdf/${{tasks.each_pdf.for_each.index}}.pdf
+      convert:
+        name: Convert to Markdown
+        uses: swaleio/docling
+        start_on:
+          - fetch
+        args:
+          source: ${{env.WORKFLOW_STORAGE}}/pdf/${{tasks.each_pdf.for_each.index}}.pdf
+          output_dir: ${{env.WORKFLOW_STORAGE}}/markdown
+          image_export_mode: placeholder
+
+  upload:
+    tasks:
+      upload_dataset:
+        name: Upload to the Hub
+        uses: swaleio/hf-upload
+        args:
+          repo: ${{inputs.hub_repo}}
+          repo_type: dataset
+          source: ${{env.WORKFLOW_STORAGE}}/documents.parquet
+          path_in_repo: data/train.parquet
+          token: ${{secrets.hf_token}}

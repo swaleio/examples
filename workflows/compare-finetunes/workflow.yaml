@@ -1,0 +1,116 @@
+name: Compare two fine-tunes
+description: Fine-tunes the same model twice with different learning rates, side by side, evaluates both on the same benchmark, and compares their scores.
+compute_type: cpu-4
+
+inputs:
+  model:
+    description: Hub repo id of the model to fine-tune.
+    default: Qwen/Qwen2.5-0.5B-Instruct
+  dataset:
+    description: Hub dataset with a messages column of chat turns.
+    default: HuggingFaceH4/ultrafeedback_binarized
+  split:
+    description: Split of the dataset to train on.
+    default: train_sft[:5000]
+  learning_rate_a:
+    description: Learning rate of fine-tune A.
+    default: "1.0e-5"
+  learning_rate_b:
+    description: Learning rate of fine-tune B.
+    default: "5.0e-5"
+  eval_task:
+    description: The lm-evaluation-harness task both fine-tunes are scored on.
+    default: gsm8k
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      write_configs:
+        name: Write training configs
+        uses: swaleio/bash
+        args:
+          script: |
+            for run in a b; do
+              if [ "$run" = a ]; then rate=${{inputs.learning_rate_a}}; else rate=${{inputs.learning_rate_b}}; fi
+              cat > "$WORKFLOW_STORAGE/sft-$run.yaml" <<EOF
+            model_name_or_path: ${{inputs.model}}
+            datasets:
+              - path: ${{inputs.dataset}}
+                split: ${{inputs.split}}
+                columns: [messages]
+            learning_rate: $rate
+            num_train_epochs: 1
+            per_device_train_batch_size: 8
+            gradient_accumulation_steps: 2
+            max_length: 1024
+            bf16: true
+            seed: 42
+            report_to: none
+            save_strategy: "no"
+            output_dir: $WORKFLOW_STORAGE/sft-$run
+            EOF
+            done
+
+      train_a:
+        name: Fine-tune A
+        uses: swaleio/trl-sft
+        compute_type: a100-1
+        start_on:
+          - write_configs
+        args:
+          config: ${{env.WORKFLOW_STORAGE}}/sft-a.yaml
+          token: ${{secrets.hf_token}}
+
+      train_b:
+        name: Fine-tune B
+        uses: swaleio/trl-sft
+        compute_type: a100-1
+        start_on:
+          - write_configs
+        args:
+          config: ${{env.WORKFLOW_STORAGE}}/sft-b.yaml
+          token: ${{secrets.hf_token}}
+
+      evaluate_a:
+        name: Evaluate A
+        uses: swaleio/lm-eval
+        compute_type: a100-1
+        start_on:
+          - train_a
+        args:
+          model_dir: ${{env.WORKFLOW_STORAGE}}/sft-a
+          tasks: ${{inputs.eval_task}}
+          output_path: ${{env.WORKFLOW_STORAGE}}/eval-a
+
+      evaluate_b:
+        name: Evaluate B
+        uses: swaleio/lm-eval
+        compute_type: a100-1
+        start_on:
+          - train_b
+        args:
+          model_dir: ${{env.WORKFLOW_STORAGE}}/sft-b
+          tasks: ${{inputs.eval_task}}
+          output_path: ${{env.WORKFLOW_STORAGE}}/eval-b
+
+      compare:
+        name: Compare
+        uses: swaleio/duckdb
+        start_on:
+          - evaluate_a
+          - evaluate_b
+        args:
+          sql: |
+            CREATE TABLE scores AS
+              SELECT CASE WHEN filename LIKE '%/eval-a/%' THEN 'A, learning rate ${{inputs.learning_rate_a}}'
+                          ELSE 'B, learning rate ${{inputs.learning_rate_b}}' END AS fine_tune,
+                     unnest(map_entries(results."${{inputs.eval_task}}"::MAP(VARCHAR, JSON)), recursive := true)
+              FROM read_json(['${{env.WORKFLOW_STORAGE}}/eval-a/*/results_*.json',
+                              '${{env.WORKFLOW_STORAGE}}/eval-b/*/results_*.json'],
+                             filename = true, columns = {'results': 'JSON'});
+            PIVOT (SELECT fine_tune, key AS metric, round(value::DOUBLE, 4) AS score
+                   FROM scores WHERE key NOT LIKE '%stderr%' AND try_cast(value AS DOUBLE) IS NOT NULL
+                     AND key <> 'sample_len')
+              ON fine_tune USING first(score) GROUP BY metric ORDER BY metric;
