@@ -78,7 +78,7 @@ blocks:
             examples = f"{storage}/examples"
             subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
                             "-r", f"{examples}/requirements/cpu-tokenize.txt"], check=True)
-            subprocess.run([sys.executable, f"{examples}/workflows/extractive-qa/preprocess.py",
+            subprocess.run([sys.executable, f"{examples}/workflows/extractive-question-answering/preprocess.py",
                             "--model", f"{storage}/base-model",
                             "--train", f"{storage}/train.parquet", "--eval", f"{storage}/eval.parquet",
                             "--output", f"{storage}/tokenized"],
@@ -95,7 +95,7 @@ blocks:
             import os, subprocess, sys
 
             storage = os.environ["WORKFLOW_STORAGE"]
-            subprocess.run([sys.executable, f"{storage}/examples/workflows/extractive-qa/train.py",
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/extractive-question-answering/train.py",
                             "--model", f"{storage}/base-model", "--data", f"{storage}/tokenized",
                             "--epochs", "${{inputs.epochs}}", "--output", f"{storage}/model"], check=True)
 
@@ -110,7 +110,7 @@ blocks:
             import os, subprocess, sys
 
             storage = os.environ["WORKFLOW_STORAGE"]
-            subprocess.run([sys.executable, f"{storage}/examples/workflows/extractive-qa/predict.py",
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/extractive-question-answering/predict.py",
                             "--model", f"{storage}/model", "--data", f"{storage}/tokenized/eval",
                             "--output", f"{storage}/window-scores.jsonl"], check=True)
 
@@ -124,7 +124,7 @@ blocks:
             import os, subprocess, sys
 
             storage = os.environ["WORKFLOW_STORAGE"]
-            subprocess.run([sys.executable, f"{storage}/examples/workflows/extractive-qa/postprocess.py",
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/extractive-question-answering/postprocess.py",
                             "--scores", f"{storage}/window-scores.jsonl",
                             "--examples", f"{storage}/eval-examples.jsonl",
                             "--output", f"{storage}/answers.jsonl"], check=True)
@@ -139,7 +139,7 @@ blocks:
             import os, subprocess, sys
 
             storage = os.environ["WORKFLOW_STORAGE"]
-            subprocess.run([sys.executable, f"{storage}/examples/workflows/extractive-qa/score.py",
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/extractive-question-answering/score.py",
                             "--answers", f"{storage}/answers.jsonl", "--output", f"{storage}/metrics.json"], check=True)
 
       publish:
