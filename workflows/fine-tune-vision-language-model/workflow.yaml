@@ -74,7 +74,7 @@ blocks:
             examples = f"{storage}/examples"
             subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
                             "-r", f"{examples}/requirements/cpu-chat-images.txt"], check=True)
-            subprocess.run([sys.executable, f"{examples}/workflows/vlm-finetune/prepare.py",
+            subprocess.run([sys.executable, f"{examples}/workflows/fine-tune-vision-language-model/prepare.py",
                             "--data", f"{storage}/train-images.parquet", "--labels", "${{inputs.labels}}",
                             "--question", """${{inputs.question}}""", "--output", f"{storage}/train-chat.parquet"],
                            env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)

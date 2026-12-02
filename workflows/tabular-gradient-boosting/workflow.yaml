@@ -67,7 +67,7 @@ blocks:
             os.makedirs(f"{storage}/model", exist_ok=True)
             subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
                             "-r", f"{examples}/requirements/cpu-tabular.txt"], check=True)
-            subprocess.run([sys.executable, f"{examples}/workflows/tabular/train.py",
+            subprocess.run([sys.executable, f"{examples}/workflows/tabular-gradient-boosting/train.py",
                             "--train", f"{storage}/train.parquet", "--target", "${{inputs.target}}",
                             "--task", "${{inputs.task}}", "--output", f"{storage}/model"],
                            env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
@@ -85,7 +85,7 @@ blocks:
             examples = f"{storage}/examples"
             subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
                             "-r", f"{examples}/requirements/cpu-tabular.txt"], check=True)
-            subprocess.run([sys.executable, f"{examples}/workflows/tabular/evaluate.py",
+            subprocess.run([sys.executable, f"{examples}/workflows/tabular-gradient-boosting/evaluate.py",
                             "--model", f"{storage}/model", "--test", f"{storage}/test.parquet",
                             "--output", f"{storage}/metrics.json", "--predictions", f"{storage}/predictions.parquet"],
                            env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
