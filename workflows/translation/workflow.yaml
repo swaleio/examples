@@ -4,7 +4,7 @@ compute_type: cpu-4
 
 inputs:
   model:
-    description: Hub repo id of the sequence-to-sequence model to fine-tune.
+    description: Hugging Face repo id of the sequence-to-sequence model to fine-tune.
     default: Helsinki-NLP/opus-mt-de-en
   pairs:
     description: JSON Lines or Parquet file of sentence pairs, as a DuckDB path.
@@ -28,7 +28,7 @@ inputs:
     description: Branch, tag or full commit SHA of swaleio/examples whose scripts run.
     default: main
   hub_repo:
-    description: Hub model repo to upload the fine-tuned model to, as namespace/name. Leave empty to keep it on the workspace only.
+    description: Hugging Face model repo to upload the fine-tuned model to, as namespace/name. Leave empty to keep it on the workspace only.
     default: ""
 
 entry_point: main
@@ -153,7 +153,7 @@ blocks:
   upload:
     tasks:
       upload_model:
-        name: Upload to the Hub
+        name: Upload to the Hugging Face Hub
         uses: swaleio/hf-upload
         args:
           repo: ${{inputs.hub_repo}}

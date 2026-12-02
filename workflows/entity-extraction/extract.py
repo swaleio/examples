@@ -14,7 +14,7 @@ from gliner import GLiNER
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--model", required=True, help="Directory or Hub repo id of the GLiNER model")
+    p.add_argument("--model", required=True, help="Directory or Hugging Face repo id of the GLiNER model")
     p.add_argument("--texts", required=True, help="Parquet file with id and text columns")
     p.add_argument("--shard", type=int, required=True, help="This task's shard number")
     p.add_argument("--shards", type=int, required=True, help="How many shards there are")

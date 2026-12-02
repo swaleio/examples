@@ -4,7 +4,7 @@ compute_type: cpu-4
 
 inputs:
   repo:
-    description: Hub repo id holding the GGUF file.
+    description: Hugging Face repo id holding the GGUF file.
     default: Qwen/Qwen2.5-1.5B-Instruct-GGUF
   file:
     description: The GGUF file to score.

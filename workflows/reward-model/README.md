@@ -25,7 +25,7 @@ The result can drive `swaleio/trl-grpo` or `swaleio/trl-rloo` through
 | `model` | `Qwen/Qwen2.5-0.5B-Instruct` | Model the reward model starts from; all of its weights are trained. |
 | `train_split` | `train_prefs[:20000]` | Pairs of `HuggingFaceH4/ultrafeedback_binarized` to train on. |
 | `eval_pairs` | `1000` | Held-out pairs, from its `test_prefs` split. |
-| `hub_repo` | empty | Hub model repo to upload the reward model to. |
+| `hub_repo` | empty | Hugging Face model repo to upload the reward model to. |
 
 Training and the upload read the secret `hf_token`.
 

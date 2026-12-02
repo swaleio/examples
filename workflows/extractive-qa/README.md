@@ -31,7 +31,7 @@ only Python's standard library.
 | `eval_every` | `10` | One document in this many is held out, with its questions. |
 | `epochs` | `2` | Training epochs. |
 | `examples_ref` | `main` | Branch, tag or full commit SHA of this repository whose scripts run. |
-| `hub_repo` | empty | Hub model repo to upload the model to. |
+| `hub_repo` | empty | Hugging Face model repo to upload the model to. |
 
 The download and the upload read the secret `hf_token`.
 

@@ -4,7 +4,7 @@ compute_type: cpu-4
 
 inputs:
   model:
-    description: Hub repo id of a vision-language model that answers with bounding boxes as JSON.
+    description: Hugging Face repo id of a vision-language model that answers with bounding boxes as JSON.
     default: Qwen/Qwen3-VL-2B-Instruct
   images:
     description: Parquet file or glob with a Hugging Face Image column, as a DuckDB path.

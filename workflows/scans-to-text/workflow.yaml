@@ -10,7 +10,7 @@ inputs:
     description: Tesseract language code, or several joined with +.
     default: eng+deu+fra
   hub_repo:
-    description: Hub dataset repo to upload the dataset to, as namespace/name. Leave empty to keep it on the workspace only.
+    description: Hugging Face dataset repo to upload the dataset to, as namespace/name. Leave empty to keep it on the workspace only.
     default: ""
 
 entry_point: main
@@ -98,7 +98,7 @@ blocks:
   upload:
     tasks:
       upload_dataset:
-        name: Upload to the Hub
+        name: Upload to the Hugging Face Hub
         uses: swaleio/hf-upload
         args:
           repo: ${{inputs.hub_repo}}

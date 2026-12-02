@@ -35,7 +35,7 @@ it is. A 0.5B model trains on one A100 this way; for larger models, add
 | `judge` | `Qwen/Qwen3-8B` | Judge model. |
 | `train_split` | `train_prefs[:10000]` | Pairs of `HuggingFaceH4/ultrafeedback_binarized` to train on. |
 | `eval_prompts` | `200` | Held-out prompts, from its `test_prefs` split. |
-| `hub_repo` | empty | Hub model repo to upload the aligned model to. |
+| `hub_repo` | empty | Hugging Face model repo to upload the aligned model to. |
 
 The downloads, the training and the upload read the secret `hf_token`.
 

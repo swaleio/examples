@@ -14,7 +14,7 @@ finishing are not judged.
 | Join solutions to questions, count unfinished ones, write one judge request per finished solution | `swaleio/duckdb` | `cpu-4` |
 | Judge | `swaleio/vllm-batch` | `a100-1` |
 | Keep the correct solutions as `messages` rows | `swaleio/duckdb` | `cpu-4` |
-| Upload to the Hub, when `hub_repo` is set | `swaleio/hf-upload` | `cpu-4` |
+| Upload to the Hugging Face Hub, when `hub_repo` is set | `swaleio/hf-upload` | `cpu-4` |
 
 Every step is its own task. The two GPU steps load different models, so each
 holds a GPU only for its own pass.
@@ -30,7 +30,7 @@ holds a GPU only for its own pass.
 | `answer_column` | `answer` | Column holding each reference answer. |
 | `limit` | `500` | Number of questions. |
 | `max_tokens` | `4096` | Longest solution, reasoning included. |
-| `hub_repo` | empty | Hub dataset repo to upload `reasoning-sft.parquet` to, as `data/train.parquet`. |
+| `hub_repo` | empty | Hugging Face dataset repo to upload `reasoning-sft.parquet` to, as `data/train.parquet`. |
 
 The downloads and the upload read the secret `hf_token`.
 

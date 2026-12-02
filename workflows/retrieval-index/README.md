@@ -20,7 +20,7 @@ cosine similarity, to show the index works.
 
 Every step is its own task. The embedding client is a short Python script inside
 the workflow that uses only the standard library. Docling counts each chunk's
-tokens with a tokenizer it downloads from the Hub.
+tokens with a tokenizer it downloads from the Hugging Face Hub.
 
 ## Inputs
 
@@ -29,7 +29,7 @@ tokens with a tokenizer it downloads from the Hub.
 | `pdf_urls` | three papers from arXiv | The PDFs, as a JSON array of URLs. |
 | `model` | `BAAI/bge-small-en-v1.5` | Embedding model; the query must be embedded with the same one. |
 | `query` | a question about Docling's tables | A question to test the index with; leave double quotes out of it. |
-| `hub_repo` | empty | Hub dataset repo to upload the index to, as `data/train.parquet`. |
+| `hub_repo` | empty | Hugging Face dataset repo to upload the index to, as `data/train.parquet`. |
 
 The upload reads the secret `hf_token`.
 

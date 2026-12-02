@@ -27,7 +27,7 @@ model, such as `Qwen/Qwen3-VL-8B-Instruct`, reads those pages better.
 | Input | Default | Description |
 |-------|---------|-------------|
 | `pdf_url` | the Docling technical report on arXiv | URL of the PDF. |
-| `model` | `Qwen/Qwen3-VL-2B-Instruct` | Vision-language model on the Hub that vLLM serves. |
+| `model` | `Qwen/Qwen3-VL-2B-Instruct` | Vision-language model on the Hugging Face Hub that vLLM serves. |
 | `dpi` | `110` | Resolution the pages are rendered at. |
 
 The download reads the secret `hf_token`.

@@ -30,7 +30,7 @@ values.
 | `task` | `classification` | `classification` or `regression`. |
 | `test_percent` | `20` | Percentage of rows held out. |
 | `examples_ref` | `main` | Branch, tag or full commit SHA of this repository whose scripts run. |
-| `hub_repo` | empty | Hub model repo to upload the model to. |
+| `hub_repo` | empty | Hugging Face model repo to upload the model to. |
 
 The upload reads the secret `hf_token`.
 

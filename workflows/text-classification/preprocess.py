@@ -12,7 +12,7 @@ from transformers import AutoTokenizer
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--model", required=True, help="Hub repo id or directory whose tokenizer to use")
+    p.add_argument("--model", required=True, help="Hugging Face repo id or directory whose tokenizer to use")
     p.add_argument("--train", required=True, help="Parquet file with text and label columns")
     p.add_argument("--eval", required=True, help="Parquet file with text and label columns")
     p.add_argument("--max-length", type=int, default=256)

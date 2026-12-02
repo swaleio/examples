@@ -4,7 +4,7 @@ compute_type: cpu-4
 
 inputs:
   model:
-    description: Hub repo id of the model to quantize.
+    description: Hugging Face repo id of the model to quantize.
     default: Qwen/Qwen2.5-1.5B-Instruct
   presets:
     description: llama.cpp quantization presets to try, as a JSON array.
@@ -13,7 +13,7 @@ inputs:
     description: Largest perplexity increase over the 16-bit file that the chosen preset may have, in percent.
     default: "5"
   hub_repo:
-    description: Hub model repo to upload the chosen file to, as namespace/name. Leave empty to keep it on the workspace only.
+    description: Hugging Face model repo to upload the chosen file to, as namespace/name. Leave empty to keep it on the workspace only.
     default: ""
 
 entry_point: main
@@ -157,7 +157,7 @@ blocks:
   upload:
     tasks:
       upload_gguf:
-        name: Upload to the Hub
+        name: Upload to the Hugging Face Hub
         uses: swaleio/hf-upload
         args:
           repo: ${{inputs.hub_repo}}

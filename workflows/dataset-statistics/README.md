@@ -23,7 +23,7 @@ Every step is its own task.
 | `min_chars` | `20` | Shortest text kept. |
 | `max_chars` | `4000` | Longest text kept. |
 | `rows_per_file` | `20000` | Rows per output file, roughly. |
-| `hub_repo` | empty | Hub dataset repo to upload the files to, under `data/`. |
+| `hub_repo` | empty | Hugging Face dataset repo to upload the files to, under `data/`. |
 
 The upload reads the secret `hf_token`. For datasets of tens of gigabytes, give
 the tasks `cpu-16`.

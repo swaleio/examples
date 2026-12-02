@@ -12,7 +12,7 @@ Tesseract struggled with stand out.
 | For each scan: fetch it | `swaleio/http-request` | `cpu-4` |
 | For each scan: read its text, and its words with confidences, in parallel | `swaleio/tesseract` | `cpu-4` each |
 | Gather text and confidences into `scans.parquet` | `swaleio/duckdb` | `cpu-4` |
-| Upload to the Hub, when `hub_repo` is set | `swaleio/hf-upload` | `cpu-4` |
+| Upload to the Hugging Face Hub, when `hub_repo` is set | `swaleio/hf-upload` | `cpu-4` |
 
 Every step is its own task.
 
@@ -22,7 +22,7 @@ Every step is its own task.
 |-------|---------|-------------|
 | `image_urls` | two sample scans from Tesseract's test data | The scans, as a JSON array of URLs. |
 | `language` | `eng+deu+fra` | Tesseract language codes, joined with `+`. |
-| `hub_repo` | empty | Hub dataset repo to upload the dataset to, as `data/train.parquet`. |
+| `hub_repo` | empty | Hugging Face dataset repo to upload the dataset to, as `data/train.parquet`. |
 
 The upload reads the secret `hf_token`.
 

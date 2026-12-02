@@ -19,7 +19,7 @@ inputs:
     description: Rows in each output Parquet file, roughly.
     default: "20000"
   hub_repo:
-    description: Hub dataset repo to upload the files to, as namespace/name. Leave empty to keep them on the workspace only.
+    description: Hugging Face dataset repo to upload the files to, as namespace/name. Leave empty to keep them on the workspace only.
     default: ""
 
 entry_point: main
@@ -78,7 +78,7 @@ blocks:
   upload:
     tasks:
       upload_files:
-        name: Upload to the Hub
+        name: Upload to the Hugging Face Hub
         uses: swaleio/hf-upload
         args:
           repo: ${{inputs.hub_repo}}

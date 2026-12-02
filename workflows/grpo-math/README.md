@@ -24,7 +24,7 @@ trains.
 |-------|---------|-------------|
 | `model` | `Qwen/Qwen2.5-0.5B-Instruct` | Chat model to train; all of its weights are trained. |
 | `train_questions` | `2000` | GSM8K training questions to train on. |
-| `hub_repo` | empty | Hub model repo to upload the trained model to. |
+| `hub_repo` | empty | Hugging Face model repo to upload the trained model to. |
 
 Training, the base model's evaluation and the upload read the secret
 `hf_token`.

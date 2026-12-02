@@ -4,10 +4,10 @@ compute_type: cpu-4
 
 inputs:
   model:
-    description: Hub repo id of the model whose answers are judged.
+    description: Hugging Face repo id of the model whose answers are judged.
     default: Qwen/Qwen2.5-1.5B-Instruct
   judge:
-    description: Hub repo id of the judge model.
+    description: Hugging Face repo id of the judge model.
     default: Qwen/Qwen3-8B
   prompts:
     description: Parquet file or glob holding the prompts, as a DuckDB path.

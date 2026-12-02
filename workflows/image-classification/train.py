@@ -12,7 +12,7 @@ from transformers import AutoImageProcessor, AutoModelForImageClassification, Tr
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--model", required=True, help="Hub repo id or directory of the model to fine-tune")
+    p.add_argument("--model", required=True, help="Hugging Face repo id or directory of the model to fine-tune")
     p.add_argument("--data", required=True, help="Directory holding the prepared train and eval splits")
     p.add_argument("--labels", help="Label names, separated by commas, in label-number order")
     p.add_argument("--regression", action="store_true", help="Predict one number per image instead of a class")

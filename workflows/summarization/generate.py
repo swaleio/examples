@@ -14,7 +14,7 @@ from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--model", required=True, help="Directory or Hub repo id of the model")
+    p.add_argument("--model", required=True, help="Directory or Hugging Face repo id of the model")
     p.add_argument("--eval", required=True, help="Parquet file with source and target columns")
     p.add_argument("--output", required=True, help="Parquet file the generated texts are written to")
     p.add_argument("--prefix", default="", help="Text put before every source, as in training")

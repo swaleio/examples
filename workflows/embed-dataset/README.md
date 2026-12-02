@@ -13,7 +13,7 @@ When the clients are done, the platform stops the server.
 | Wait for the server, checking every 5 seconds | `swaleio/http-request` | `cpu-4` |
 | For each shard: embed its rows, 32 per request | `swaleio/python-3-13` | `cpu-4` |
 | Gather the vectors into `embeddings.parquet` | `swaleio/duckdb` | `cpu-4` |
-| Upload to the Hub, when `hub_repo` is set | `swaleio/hf-upload` | `cpu-4` |
+| Upload to the Hugging Face Hub, when `hub_repo` is set | `swaleio/hf-upload` | `cpu-4` |
 
 Every step is its own task. Each client is a short Python script that uses only
 the standard library.
@@ -26,11 +26,11 @@ reranker architectures and is built for this one job.
 
 | Input | Default | Description |
 |-------|---------|-------------|
-| `model` | `BAAI/bge-small-en-v1.5` | Embedding model on the Hub. |
+| `model` | `BAAI/bge-small-en-v1.5` | Embedding model on the Hugging Face Hub. |
 | `dataset` | the train split of `openai/gsm8k` | Parquet file or glob, as a DuckDB path. |
 | `text_column` | `question` | Column to embed. |
 | `shards` | `["0", "1", "2", "3"]` | One client task per element. |
-| `hub_repo` | empty | Hub dataset repo to upload the embeddings to, as `data/train.parquet`. |
+| `hub_repo` | empty | Hugging Face dataset repo to upload the embeddings to, as `data/train.parquet`. |
 
 The upload reads the secret `hf_token`.
 

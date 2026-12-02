@@ -3,7 +3,7 @@
 The whole path from a base model to a quantized file that runs on a laptop:
 supervised fine-tuning with TRL, a benchmark score with lm-evaluation-harness,
 conversion to GGUF, 4-bit quantization with llama.cpp, and an upload to the
-Hub. Evaluation and conversion run side by side once training is done.
+Hugging Face Hub. Evaluation and conversion run side by side once training is done.
 
 | Step | Task definition | Compute |
 |------|-----------------|---------|
@@ -25,11 +25,11 @@ in `tokenizer.json`.
 | Input | Default | Description |
 |-------|---------|-------------|
 | `model` | `Qwen/Qwen2.5-0.5B-Instruct` | Model to fine-tune. All of its weights are trained. |
-| `dataset` | `HuggingFaceH4/ultrafeedback_binarized` | Hub dataset with a `messages` column. |
+| `dataset` | `HuggingFaceH4/ultrafeedback_binarized` | Hugging Face dataset with a `messages` column. |
 | `split` | `train_sft[:5000]` | Split, or slice of one, to train on. |
 | `eval_tasks` | `gsm8k` | lm-evaluation-harness tasks, separated by commas. |
 | `preset` | `Q4_K_M` | llama.cpp quantization preset. |
-| `hub_repo` | empty | Hub model repo to upload the quantized file to. |
+| `hub_repo` | empty | Hugging Face model repo to upload the quantized file to. |
 
 Training and the upload read the secret `hf_token`.
 

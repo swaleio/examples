@@ -32,7 +32,7 @@ These scripts also serve the [translation](../translation) workflow.
 | `prefix` | `summarize: ` | Text put before every article, as T5 models expect. |
 | `epochs` | `1` | Training epochs. |
 | `examples_ref` | `main` | Branch, tag or full commit SHA of this repository whose scripts run. |
-| `hub_repo` | empty | Hub model repo to upload the model to. |
+| `hub_repo` | empty | Hugging Face model repo to upload the model to. |
 
 The download and the upload read the secret `hf_token`.
 

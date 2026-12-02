@@ -24,7 +24,7 @@ trains.
 | `student` | `Qwen/Qwen2.5-0.5B-Instruct` | Student model; all of its weights are trained. |
 | `teacher` | `Qwen/Qwen2.5-1.5B-Instruct` | Teacher model; it must share the student's vocabulary. |
 | `train_prompts` | `4000` | GSM8K training questions to distill on. |
-| `hub_repo` | empty | Hub model repo to upload the student to. |
+| `hub_repo` | empty | Hugging Face model repo to upload the student to. |
 
 Training, the first evaluation and the upload read the secret `hf_token`.
 

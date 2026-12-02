@@ -11,7 +11,7 @@ column that holds the prompts.
 | Write the requests: number the prompts and turn each into an OpenAI batch request | `swaleio/duckdb` | `cpu-4` |
 | Generate the answers | `swaleio/vllm-batch` | `a100-1` |
 | Join answers to prompts, count how each answer ended, write Parquet | `swaleio/duckdb` | `cpu-4` |
-| Upload to the Hub, when `hub_repo` is set | `swaleio/hf-upload` | `cpu-4` |
+| Upload to the Hugging Face Hub, when `hub_repo` is set | `swaleio/hf-upload` | `cpu-4` |
 
 Every step is its own task; only generation holds a GPU.
 
@@ -19,12 +19,12 @@ Every step is its own task; only generation holds a GPU.
 
 | Input | Default | Description |
 |-------|---------|-------------|
-| `model` | `Qwen/Qwen2.5-1.5B-Instruct` | Chat model on the Hub. |
+| `model` | `Qwen/Qwen2.5-1.5B-Instruct` | Chat model on the Hugging Face Hub. |
 | `prompts` | `hf://datasets/openai/gsm8k/main/test-*.parquet` | Parquet file or glob with the prompts, as a DuckDB path. |
 | `prompt_column` | `question` | Column that holds each prompt. |
 | `limit` | `200` | Number of prompts to answer. |
 | `max_tokens` | `512` | Longest answer, in tokens. |
-| `hub_repo` | empty | Hub dataset repo to upload `responses.parquet` to; empty keeps it on the workspace. |
+| `hub_repo` | empty | Hugging Face dataset repo to upload `responses.parquet` to; empty keeps it on the workspace. |
 
 The model download and the upload read the secret `hf_token`; the upload needs
 a token with write access.

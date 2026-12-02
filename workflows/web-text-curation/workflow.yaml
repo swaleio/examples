@@ -13,7 +13,7 @@ inputs:
     description: Branch, tag or full commit SHA of swaleio/examples whose scripts run.
     default: main
   hub_repo:
-    description: Hub dataset repo to upload the curated text to, as namespace/name. Leave empty to keep it on the workspace only.
+    description: Hugging Face dataset repo to upload the curated text to, as namespace/name. Leave empty to keep it on the workspace only.
     default: ""
 
 entry_point: main
@@ -155,7 +155,7 @@ blocks:
   upload:
     tasks:
       upload_text:
-        name: Upload to the Hub
+        name: Upload to the Hugging Face Hub
         uses: swaleio/hf-upload
         args:
           repo: ${{inputs.hub_repo}}

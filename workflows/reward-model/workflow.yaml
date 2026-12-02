@@ -4,7 +4,7 @@ compute_type: cpu-4
 
 inputs:
   model:
-    description: Hub repo id of the model the reward model starts from. All of its weights are trained.
+    description: Hugging Face repo id of the model the reward model starts from. All of its weights are trained.
     default: Qwen/Qwen2.5-0.5B-Instruct
   train_split:
     description: Preference pairs to train on, from HuggingFaceH4/ultrafeedback_binarized.
@@ -13,7 +13,7 @@ inputs:
     description: Number of held-out pairs to score.
     default: "1000"
   hub_repo:
-    description: Hub model repo to upload the reward model to, as namespace/name. Leave empty to keep it on the workspace only.
+    description: Hugging Face model repo to upload the reward model to, as namespace/name. Leave empty to keep it on the workspace only.
     default: ""
 
 entry_point: main
@@ -102,7 +102,7 @@ blocks:
   upload:
     tasks:
       upload_model:
-        name: Upload to the Hub
+        name: Upload to the Hugging Face Hub
         uses: swaleio/hf-upload
         args:
           repo: ${{inputs.hub_repo}}
