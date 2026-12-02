@@ -1,4 +1,4 @@
-# Object detection
+# Fine-tune an object detection model
 
 Fine-tunes an object detector, RT-DETRv2, to find and box chosen kinds of
 objects, here safety equipment and machinery on construction sites. The
@@ -30,7 +30,7 @@ each image and turns its boxes into training targets inside it, on the fly.
 | `categories` | the dataset's 17 categories | Category names in category-number order. |
 | `epochs` | `30` | Training epochs. |
 | `examples_ref` | `main` | Branch, tag or full commit SHA of this repository whose scripts run. |
-| `hub_repo` | empty | Hub model repo to upload the detector to. |
+| `hub_repo` | empty | Hugging Face model repo to upload the detector to. |
 
 The download and the upload read the secret `hf_token`.
 

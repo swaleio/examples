@@ -1,4 +1,4 @@
-# Sentence embeddings for retrieval
+# Fine-tune sentence embeddings for retrieval
 
 Fine-tunes a sentence-embedding model with Sentence Transformers so that a
 question lands close to the text that answers it, then checks that retrieval
@@ -33,7 +33,7 @@ either.
 | `positive_column` | `answer` | Column holding the text that answers it. |
 | `epochs` | `1` | Training epochs. |
 | `examples_ref` | `main` | Branch, tag or full commit SHA of this repository whose scripts run. |
-| `hub_repo` | empty | Hub model repo to upload the model to. |
+| `hub_repo` | empty | Hugging Face model repo to upload the model to. |
 
 The download and the upload read the secret `hf_token`.
 

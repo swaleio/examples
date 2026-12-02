@@ -1,13 +1,13 @@
-name: Synthetic chain-of-thought data
-description: Has a reasoning model solve maths questions step by step, has a judge model check each final answer against the reference, and keeps the correct solutions as a fine-tuning dataset.
+name: Generate synthetic chain-of-thought data
+description: Has a reasoning model solve maths questions step by step and a judge model check each answer, and keeps the correct solutions as a fine-tuning dataset.
 compute_type: cpu-4
 
 inputs:
   generator:
-    description: Hub repo id of the model that writes the solutions. Qwen3 models reason inside <think> tags before they answer.
+    description: Hugging Face repo id of the model that writes the solutions. Qwen3 models reason inside <think> tags before they answer.
     default: Qwen/Qwen3-1.7B
   judge:
-    description: Hub repo id of the model that checks each final answer against the reference.
+    description: Hugging Face repo id of the model that checks each final answer against the reference.
     default: Qwen/Qwen3-8B
   questions:
     description: Parquet file or glob holding the questions and reference answers, as a DuckDB path.
@@ -25,7 +25,7 @@ inputs:
     description: Longest solution, in tokens, reasoning included.
     default: "4096"
   hub_repo:
-    description: Hub dataset repo to upload the kept solutions to, as namespace/name. Leave empty to keep them on the workspace only.
+    description: Hugging Face dataset repo to upload the kept solutions to, as namespace/name. Leave empty to keep them on the workspace only.
     default: ""
 
 entry_point: main
@@ -154,7 +154,7 @@ blocks:
   upload:
     tasks:
       upload_dataset:
-        name: Upload to the Hub
+        name: Upload to the Hugging Face Hub
         uses: swaleio/hf-upload
         args:
           repo: ${{inputs.hub_repo}}

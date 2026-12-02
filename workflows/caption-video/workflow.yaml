@@ -10,7 +10,7 @@ inputs:
     description: Seconds between the frames that are captioned.
     default: "4"
   model:
-    description: Hub repo id of the vision-language model that captions.
+    description: Hugging Face repo id of the vision-language model that captions.
     default: Qwen/Qwen2-VL-2B-Instruct
 
 entry_point: main

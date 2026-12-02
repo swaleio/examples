@@ -1,10 +1,10 @@
 name: Fine-tune a vision-language model
-description: Fine-tunes a small vision-language model to answer a question about images with TRL, then has the base and the fine-tuned model answer held-out images through vLLM and compares their accuracy.
+description: Fine-tunes a small vision-language model with TRL to answer a question about images, then compares its accuracy with the base model's on held-out images.
 compute_type: cpu-4
 
 inputs:
   model:
-    description: Hub repo id of the vision-language model to fine-tune. All of its weights are trained.
+    description: Hugging Face repo id of the vision-language model to fine-tune. All of its weights are trained.
     default: HuggingFaceTB/SmolVLM-256M-Instruct
   train_data:
     description: Parquet file or glob of training images with a Hugging Face Image column and a label column, as a DuckDB path.
@@ -25,7 +25,7 @@ inputs:
     description: Branch, tag or full commit SHA of swaleio/examples whose scripts run.
     default: main
   hub_repo:
-    description: Hub model repo to upload the fine-tuned model to, as namespace/name. Leave empty to keep it on the workspace only.
+    description: Hugging Face model repo to upload the fine-tuned model to, as namespace/name. Leave empty to keep it on the workspace only.
     default: ""
 
 entry_point: main
@@ -190,7 +190,7 @@ blocks:
   upload:
     tasks:
       upload_model:
-        name: Upload to the Hub
+        name: Upload to the Hugging Face Hub
         uses: swaleio/hf-upload
         args:
           repo: ${{inputs.hub_repo}}

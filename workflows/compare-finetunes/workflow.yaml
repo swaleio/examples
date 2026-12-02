@@ -4,10 +4,10 @@ compute_type: cpu-4
 
 inputs:
   model:
-    description: Hub repo id of the model to fine-tune.
+    description: Hugging Face repo id of the model to fine-tune.
     default: Qwen/Qwen2.5-0.5B-Instruct
   dataset:
-    description: Hub dataset with a messages column of chat turns.
+    description: Hugging Face dataset with a messages column of chat turns.
     default: HuggingFaceH4/ultrafeedback_binarized
   split:
     description: Split of the dataset to train on.

@@ -34,7 +34,7 @@ respects both parents.
 | `model_a` | `Qwen/Qwen2.5-0.5B-Instruct` | First fine-tune; the merge takes its tokenizer and chat template. |
 | `model_b` | `numind/NuExtract-1.5-tiny` | Second fine-tune: NuMind's model for extracting structured data from text. |
 | `eval_task` | `gsm8k` | lm-evaluation-harness task to score them on. |
-| `hub_repo` | empty | Hub model repo to upload the merge to. |
+| `hub_repo` | empty | Hugging Face model repo to upload the merge to. |
 
 The merge, the parents' evaluations and the upload read the secret `hf_token`.
 

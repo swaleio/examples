@@ -43,7 +43,7 @@ def collate(batch):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--model", required=True, help="Hub repo id or directory of the detector to fine-tune")
+    p.add_argument("--model", required=True, help="Hugging Face repo id or directory of the detector to fine-tune")
     p.add_argument("--train", required=True, help="Parquet file of training images")
     p.add_argument("--coco", required=True, help="COCO annotations of the training images")
     p.add_argument("--categories", required=True, help="Category names, separated by commas, in category-number order")

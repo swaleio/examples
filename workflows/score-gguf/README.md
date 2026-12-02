@@ -30,7 +30,7 @@ it has none, and the report also says how often it boxed its answer.
 
 | Input | Default | Description |
 |-------|---------|-------------|
-| `repo` | `Qwen/Qwen2.5-1.5B-Instruct-GGUF` | Hub repo holding the GGUF file. |
+| `repo` | `Qwen/Qwen2.5-1.5B-Instruct-GGUF` | Hugging Face repo holding the GGUF file. |
 | `file` | `qwen2.5-1.5b-instruct-q4_k_m.gguf` | The file to score. |
 | `questions` | `200` | Questions from GSM8K's test split to answer. |
 | `shards` | `["0", "1", "2", "3"]` | One client task per element. |

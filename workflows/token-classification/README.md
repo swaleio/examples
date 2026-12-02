@@ -1,4 +1,4 @@
-# Token classification
+# Fine-tune an encoder for token classification
 
 Fine-tunes an encoder model to tag named entities, word by word, and scores it
 the way named-entity recognition is usually scored: an entity counts only when
@@ -31,7 +31,7 @@ standard library.
 | `tags_column` | `ner_tags` | Column holding the IOB2 tags, such as `B-Telescope`. |
 | `epochs` | `4` | Training epochs. |
 | `examples_ref` | `main` | Branch, tag or full commit SHA of this repository whose scripts run. |
-| `hub_repo` | empty | Hub model repo to upload the model to. |
+| `hub_repo` | empty | Hugging Face model repo to upload the model to. |
 
 The download and the upload read the secret `hf_token`.
 

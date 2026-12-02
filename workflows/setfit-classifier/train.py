@@ -14,7 +14,7 @@ from setfit import SetFitModel, Trainer, TrainingArguments
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--model", required=True, help="Hub repo id or directory of the sentence-embedding model")
+    p.add_argument("--model", required=True, help="Hugging Face repo id or directory of the sentence-embedding model")
     p.add_argument("--train", required=True, help="Parquet file with text and label columns")
     p.add_argument("--labels", required=True, help="Label names, separated by commas, in label-number order")
     p.add_argument("--output", required=True, help="Directory the trained classifier is saved to")

@@ -1,4 +1,4 @@
-# Web text curation with datatrove
+# Curate web text with datatrove
 
 Cleans web text the way pre-training datasets such as FineWeb are built, with
 Hugging Face's datatrove: quality rules drop pages of boilerplate, lists and
@@ -17,7 +17,7 @@ pipeline, and a last step counts what each stage kept and dropped.
 | Group them into clusters of near-duplicates (`clusters`) | `swaleio/python-3-13` | `cpu-4` |
 | Keep one document per cluster (`dedup`) | `swaleio/python-3-13` | `cpu-4` |
 | Count each outcome, write `curated.parquet` | `swaleio/duckdb` | `cpu-4` |
-| Upload to the Hub, when `hub_repo` is set | `swaleio/hf-upload` | `cpu-4` |
+| Upload to the Hugging Face Hub, when `hub_repo` is set | `swaleio/hf-upload` | `cpu-4` |
 
 Every stage is its own task. Dropped documents are kept apart with the rule that
 dropped them, under `curation/removed/`.
@@ -38,7 +38,7 @@ for multilingual input once you have checked its model's license.
 | `data` | one shard of `HuggingFaceFW/fineweb`'s 10BT sample | Parquet file or glob with `id` and `text`, as a DuckDB path. |
 | `documents` | `20000` | Documents to curate. |
 | `examples_ref` | `main` | Branch, tag or full commit SHA of this repository whose scripts run. |
-| `hub_repo` | empty | Hub dataset repo to upload the curated text to, as `data/train.parquet`. |
+| `hub_repo` | empty | Hugging Face dataset repo to upload the curated text to, as `data/train.parquet`. |
 
 The upload reads the secret `hf_token`.
 

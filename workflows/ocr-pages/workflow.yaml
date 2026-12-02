@@ -7,7 +7,7 @@ inputs:
     description: URL of the PDF to transcribe.
     default: https://arxiv.org/pdf/2408.09869v5
   model:
-    description: Hub repo id of the vision-language model that reads the pages.
+    description: Hugging Face repo id of the vision-language model that reads the pages.
     default: Qwen/Qwen3-VL-2B-Instruct
   dpi:
     description: Resolution the pages are rendered at.

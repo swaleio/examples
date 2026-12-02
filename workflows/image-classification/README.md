@@ -1,4 +1,4 @@
-# Image classification
+# Fine-tune a vision transformer for image classification
 
 Fine-tunes a vision transformer to put images into classes, here bean leaves
 into healthy, angular leaf spot and bean rust, and measures it on held-out
@@ -32,7 +32,7 @@ model the same question without training it; compare the two.
 | `labels` | `angular_leaf_spot,bean_rust,healthy` | Label names in label-number order. |
 | `epochs` | `5` | Training epochs. |
 | `examples_ref` | `main` | Branch, tag or full commit SHA of this repository whose scripts run. |
-| `hub_repo` | empty | Hub model repo to upload the model to. |
+| `hub_repo` | empty | Hugging Face model repo to upload the model to. |
 
 The download and the upload read the secret `hf_token`.
 

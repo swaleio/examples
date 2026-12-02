@@ -1,10 +1,10 @@
 name: Score a GGUF model on a CPU
-description: Serves a quantized GGUF model with llama.cpp on a CPU, has several client tasks answer GSM8K maths questions through it in parallel, one per shard, and reports the model's accuracy and speed.
+description: Serves a quantized GGUF model with llama.cpp on a CPU, has parallel client tasks answer GSM8K maths questions through it, and reports accuracy and speed.
 compute_type: cpu-4
 
 inputs:
   repo:
-    description: Hub repo id holding the GGUF file.
+    description: Hugging Face repo id holding the GGUF file.
     default: Qwen/Qwen2.5-1.5B-Instruct-GGUF
   file:
     description: The GGUF file to score.

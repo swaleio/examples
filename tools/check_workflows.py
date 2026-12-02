@@ -3,7 +3,8 @@
   python tools/check_workflows.py --catalog <path to a checkout of swaleio/task-definitions>
 
 For each workflows/<name>/workflow.yaml it checks that the file parses, uses only
-the keys the workflow syntax allows, names compute types Swale offers, and that
+the keys the workflow syntax allows, has a description of at most 160 characters,
+names compute types Swale offers, and that
 every task names a catalog definition without a version, passes only inputs that
 definition declares and every input it requires, and runs a definition that needs
 a GPU on a GPU compute type and a CPU definition on a CPU one. Every Python script
@@ -47,6 +48,9 @@ def check_workflow(path, catalog):
         errors.append(f"unknown top-level keys {sorted(unknown)}")
     if not NAME_RE.match(str(wf.get("name", ""))):
         errors.append(f"name {wf.get('name')!r} must be 1-100 letters, numbers, spaces, '.', '_' or '-'")
+    description = str(wf.get("description") or "")
+    if not 1 <= len(description) <= 160:
+        errors.append(f"description is {len(description)} characters; it must be 1-160")
     default_compute = wf.get("compute_type")
     if default_compute not in COMPUTE_TYPES:
         errors.append(f"compute_type {default_compute!r} is not one Swale offers")

@@ -13,7 +13,7 @@ labels, a last step measures agreement and prints a confusion table.
 | Label | `swaleio/vllm-batch` | `a100-1` |
 | Join labels to the images' other columns, count each label, write Parquet | `swaleio/duckdb` | `cpu-4` |
 | Measure agreement with existing labels, when `gold_column` is set | `swaleio/duckdb` | `cpu-4` |
-| Upload to the Hub, when `hub_repo` is set | `swaleio/hf-upload` | `cpu-4` |
+| Upload to the Hugging Face Hub, when `hub_repo` is set | `swaleio/hf-upload` | `cpu-4` |
 
 Every step is its own task; only labelling holds a GPU.
 
@@ -25,7 +25,7 @@ model, or fine-tune one with the
 
 | Input | Default | Description |
 |-------|---------|-------------|
-| `model` | `Qwen/Qwen2-VL-2B-Instruct` | Vision-language model on the Hub that vLLM serves. |
+| `model` | `Qwen/Qwen2-VL-2B-Instruct` | Vision-language model on the Hugging Face Hub that vLLM serves. |
 | `images` | the test split of `AI-Lab-Makerere/beans` | Parquet file or glob with a Hugging Face Image column, as a DuckDB path. |
 | `image_column` | `image` | The Image column: a struct whose `bytes` field holds the encoded image. |
 | `image_type` | `image/jpeg` | Media type of the encoded images. |
@@ -33,7 +33,7 @@ model, or fine-tune one with the
 | `instruction` | a question about bean leaves | What the model is asked about each image. |
 | `gold_column` | `labels` | Column of existing labels, as positions in `labels` from 0; empty skips the comparison. |
 | `limit` | `1000` | Number of images to label. |
-| `hub_repo` | empty | Hub dataset repo to upload `labels.parquet` to. |
+| `hub_repo` | empty | Hugging Face dataset repo to upload `labels.parquet` to. |
 
 The model download and the upload read the secret `hf_token`.
 

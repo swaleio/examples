@@ -14,7 +14,7 @@ from sentence_transformers.losses import MultipleNegativesRankingLoss
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--model", required=True, help="Hub repo id or directory of the model to fine-tune")
+    p.add_argument("--model", required=True, help="Hugging Face repo id or directory of the model to fine-tune")
     p.add_argument("--pairs", required=True, help="Parquet file with anchor and positive columns")
     p.add_argument("--output", required=True, help="Directory the fine-tuned model is saved to")
     p.add_argument("--epochs", type=float, default=1)

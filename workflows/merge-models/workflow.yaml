@@ -4,19 +4,19 @@ compute_type: cpu-4
 
 inputs:
   base:
-    description: Hub repo id of the base model both fine-tunes come from.
+    description: Hugging Face repo id of the base model both fine-tunes come from.
     default: Qwen/Qwen2.5-0.5B
   model_a:
-    description: Hub repo id of the first fine-tune.
+    description: Hugging Face repo id of the first fine-tune.
     default: Qwen/Qwen2.5-0.5B-Instruct
   model_b:
-    description: Hub repo id of the second fine-tune.
+    description: Hugging Face repo id of the second fine-tune.
     default: numind/NuExtract-1.5-tiny
   eval_task:
     description: The lm-evaluation-harness task the merge and both parents are scored on.
     default: gsm8k
   hub_repo:
-    description: Hub model repo to upload the merge to, as namespace/name. Leave empty to keep it on the workspace only.
+    description: Hugging Face model repo to upload the merge to, as namespace/name. Leave empty to keep it on the workspace only.
     default: ""
 
 entry_point: main
@@ -120,7 +120,7 @@ blocks:
   upload:
     tasks:
       upload_merge:
-        name: Upload to the Hub
+        name: Upload to the Hugging Face Hub
         uses: swaleio/hf-upload
         args:
           repo: ${{inputs.hub_repo}}

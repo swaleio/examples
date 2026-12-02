@@ -1,4 +1,4 @@
-# Translation
+# Fine-tune a translation model
 
 Fine-tunes a translation model on sentence pairs, then translates every
 held-out sentence and scores the translations with BLEU and chrF. The default
@@ -32,7 +32,7 @@ optimizer and the batches together on one GPU.
 | `prefix` | empty | Text put before every source, for models that expect one. |
 | `epochs` | `3` | Training epochs. |
 | `examples_ref` | `main` | Branch, tag or full commit SHA of this repository whose scripts run. |
-| `hub_repo` | empty | Hub model repo to upload the model to. |
+| `hub_repo` | empty | Hugging Face model repo to upload the model to. |
 
 The download and the upload read the secret `hf_token`. The prepare step reads
 WMT24++'s `is_bad_source`, `document_id` and `segment_id` columns; edit it for

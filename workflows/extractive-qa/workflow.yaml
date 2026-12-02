@@ -1,10 +1,10 @@
-name: Extractive question answering
-description: Fine-tunes a question-answering model to find answers inside long documents, with windowing on a CPU, training and scoring tokens on a GPU, and answer picking and exact match and F1 on a CPU.
+name: Fine-tune a model for extractive question answering
+description: Fine-tunes a question-answering model on a GPU to find answers inside long documents, with windowing, answer picking, exact match and F1 on CPUs.
 compute_type: cpu-4
 
 inputs:
   model:
-    description: Hub repo id of the question-answering model to fine-tune.
+    description: Hugging Face repo id of the question-answering model to fine-tune.
     default: distilbert/distilbert-base-cased-distilled-squad
   data:
     description: Parquet file or glob of questions in SQuAD form (id, question, context, answers), as a DuckDB path.
@@ -19,7 +19,7 @@ inputs:
     description: Branch, tag or full commit SHA of swaleio/examples whose scripts run.
     default: main
   hub_repo:
-    description: Hub model repo to upload the fine-tuned model to, as namespace/name. Leave empty to keep it on the workspace only.
+    description: Hugging Face model repo to upload the fine-tuned model to, as namespace/name. Leave empty to keep it on the workspace only.
     default: ""
 
 entry_point: main
@@ -153,7 +153,7 @@ blocks:
   upload:
     tasks:
       upload_model:
-        name: Upload to the Hub
+        name: Upload to the Hugging Face Hub
         uses: swaleio/hf-upload
         args:
           repo: ${{inputs.hub_repo}}

@@ -1,4 +1,4 @@
-# Semantic deduplication
+# Remove semantic duplicates from a dataset
 
 Removes rows that say nearly the same thing in different words, which exact
 deduplication misses. vLLM embeds every row, a short NumPy script compares
@@ -15,7 +15,7 @@ different, so the threshold can be checked.
 | Collect the vectors and count failed requests; a row whose request failed is kept | `swaleio/duckdb` | `cpu-4` |
 | Find near-duplicate pairs and the rows to drop ([`similar_pairs.py`](similar_pairs.py)) | `swaleio/python-3-13` | `cpu-4` |
 | Show sample pairs, write the dataset without the dropped rows | `swaleio/duckdb` | `cpu-4` |
-| Upload to the Hub, when `hub_repo` is set | `swaleio/hf-upload` | `cpu-4` |
+| Upload to the Hugging Face Hub, when `hub_repo` is set | `swaleio/hf-upload` | `cpu-4` |
 
 **What stays one script:** the similarity step. Comparing every row with every
 other is one matrix product per block of rows, and grouping the pairs needs all
@@ -31,7 +31,7 @@ of them at once.
 | `limit` | `20000` | Rows to deduplicate. |
 | `threshold` | `0.95` | Cosine similarity from which two rows are near-duplicates. |
 | `examples_ref` | `main` | Branch, tag or full commit SHA of this repository whose scripts run. |
-| `hub_repo` | empty | Hub dataset repo to upload the result to, as `data/train.parquet`. |
+| `hub_repo` | empty | Hugging Face dataset repo to upload the result to, as `data/train.parquet`. |
 
 The download and the upload read the secret `hf_token`.
 

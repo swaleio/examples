@@ -1,4 +1,4 @@
-# LLM as a judge
+# Score answers with an LLM as a judge
 
 Scores a model's answers with a stronger model. The model under test answers
 every prompt; the judge reads each prompt and answer and rates the answer from

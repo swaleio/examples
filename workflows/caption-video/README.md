@@ -23,7 +23,7 @@ Every step is its own task.
 |-------|---------|-------------|
 | `video_url` | the Sintel trailer | URL or workspace path of the video; anything FFmpeg reads. |
 | `seconds_per_frame` | `4` | Seconds between captioned frames. |
-| `model` | `Qwen/Qwen2-VL-2B-Instruct` | Vision-language model on the Hub. |
+| `model` | `Qwen/Qwen2-VL-2B-Instruct` | Vision-language model on the Hugging Face Hub. |
 
 The download reads the secret `hf_token`.
 

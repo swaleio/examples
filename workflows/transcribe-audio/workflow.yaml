@@ -7,7 +7,7 @@ inputs:
     description: The audio or video files, as a JSON array of URLs or workspace paths; anything FFmpeg reads.
     default: '["https://archive.org/download/spc140_1502_librivox/spc140_blackvulture_wt_64kb.mp3", "https://archive.org/download/spc140_1502_librivox/spc140_gethsemane_db_64kb.mp3", "https://archive.org/download/spc140_1502_librivox/spc140_fromonewhostays_ss_64kb.mp3"]'
   whisper_model:
-    description: File name of the whisper.cpp model in ggerganov/whisper.cpp on the Hub.
+    description: File name of the whisper.cpp model in ggerganov/whisper.cpp on the Hugging Face Hub.
     default: ggml-large-v3-turbo-q5_0.bin
   language:
     description: Spoken language as a two-letter code, or auto.

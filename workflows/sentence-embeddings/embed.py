@@ -13,7 +13,7 @@ from sentence_transformers import SentenceTransformer
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--model", required=True, help="Hub repo id or directory of the model")
+    p.add_argument("--model", required=True, help="Hugging Face repo id or directory of the model")
     p.add_argument("--pairs", required=True, help="Parquet file with id, anchor and positive columns")
     p.add_argument("--output", required=True, help="Parquet file the vectors are written to")
     args = p.parse_args()

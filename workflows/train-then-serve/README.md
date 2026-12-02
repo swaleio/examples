@@ -1,4 +1,4 @@
-# Train then serve
+# Fine-tune a model then serve it with vLLM
 
 Fine-tunes a small chat model and serves it right away through vLLM's
 OpenAI-compatible server, inside the same run. A smoke test waits for the
@@ -22,7 +22,7 @@ Every step is its own task.
 | Input | Default | Description |
 |-------|---------|-------------|
 | `model` | `Qwen/Qwen2.5-0.5B-Instruct` | Model to fine-tune. |
-| `dataset` | `HuggingFaceH4/ultrafeedback_binarized` | Hub dataset with a `messages` column. |
+| `dataset` | `HuggingFaceH4/ultrafeedback_binarized` | Hugging Face dataset with a `messages` column. |
 | `split` | `train_sft[:5000]` | Split, or slice of one, to train on. |
 | `question` | a question about fine-tuning | What the smoke test asks. |
 

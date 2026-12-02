@@ -19,7 +19,7 @@ from transformers import (
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--model", required=True, help="Hub repo id or directory of the model to fine-tune")
+    p.add_argument("--model", required=True, help="Hugging Face repo id or directory of the model to fine-tune")
     p.add_argument("--data", required=True, help="Directory holding the tokenized train and eval splits")
     p.add_argument("--output", required=True, help="Directory the fine-tuned model is saved to")
     p.add_argument("--epochs", type=float, default=3)
