@@ -1,5 +1,5 @@
 name: Fine-tune a model to write news summaries
-description: Fine-tunes a sequence-to-sequence model to summarise news articles, with tokenizing on a CPU, training and generation on a GPU, and ROUGE computed on a CPU.
+description: Fine-tunes a sequence-to-sequence model to summarize news articles, with tokenizing on a CPU, training and generation on a GPU, and ROUGE computed on a CPU.
 compute_type: cpu-4
 
 inputs:
@@ -13,7 +13,7 @@ inputs:
     description: Parquet file or glob of evaluation articles, as a DuckDB path.
     default: hf://datasets/abisee/cnn_dailymail/3.0.0/validation-00000-of-00001.parquet
   source_column:
-    description: Column holding each text to summarise.
+    description: Column holding each text to summarize.
     default: article
   target_column:
     description: Column holding each reference summary.

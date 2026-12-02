@@ -96,13 +96,13 @@ blocks:
                       'messages': [{'role': 'user', 'content':
                         'These are captions of frames from one video, with the second each frame is from:\n' ||
                         string_agg(second || 's: ' || caption, '\n' ORDER BY frame) ||
-                        '\n\nSummarise what happens in the video in a short paragraph.'}],
+                        '\n\nSummarize what happens in the video in a short paragraph.'}],
                       'max_tokens': 256, 'temperature': 0} AS body
               FROM captions
             ) TO '${{env.WORKFLOW_STORAGE}}/summary-request.jsonl' (FORMAT json);
 
-      summarise:
-        name: Summarise video
+      summarize:
+        name: Summarize video
         uses: swaleio/vllm-batch
         compute_type: a100-1
         start_on:
@@ -116,7 +116,7 @@ blocks:
         name: Show summary
         uses: swaleio/duckdb
         start_on:
-          - summarise
+          - summarize
         args:
           sql: |
             COPY (SELECT response.body.choices[1].message.content AS summary

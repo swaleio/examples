@@ -16,7 +16,7 @@ recent and carefully translated set.
 | Score BLEU and chrF ([`score.py`](../summarization/score.py)) | `swaleio/python-3-13` | `cpu-4` |
 | Upload the model, when `hub_repo` is set | `swaleio/hf-upload` | `cpu-4` |
 
-The scripts are the [summarisation](../summarization) workflow's.
+The scripts are the [summarization](../summarization) workflow's.
 
 **What stays one script:** the training loop, which holds the model, the
 optimizer and the batches together on one GPU.

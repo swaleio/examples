@@ -1,6 +1,6 @@
 # Fine-tune a model to write news summaries
 
-Fine-tunes a sequence-to-sequence model, such as Flan-T5, to summarise news
+Fine-tunes a sequence-to-sequence model, such as Flan-T5, to summarize news
 articles, then generates a summary of every held-out article and scores the
 summaries with ROUGE. Generating needs a GPU; scoring does not, so the two are
 separate tasks.

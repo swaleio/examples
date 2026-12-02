@@ -15,9 +15,9 @@ labels, a last step measures agreement and prints a confusion table.
 | Measure agreement with existing labels, when `gold_column` is set | `swaleio/duckdb` | `cpu-4` |
 | Upload to the Hugging Face Hub, when `hub_repo` is set | `swaleio/hf-upload` | `cpu-4` |
 
-Every step is its own task; only labelling holds a GPU.
+Every step is its own task; only labeling holds a GPU.
 
-For a specialised task, a small model asked cold may label poorly. Use a larger
+For a specialized task, a small model asked cold may label poorly. Use a larger
 model, or fine-tune one with the
 [image classification](../image-classification) workflow.
 

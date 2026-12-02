@@ -1,7 +1,7 @@
 """Trains a SetFit few-shot classifier, on a GPU.
 
 SetFit first fine-tunes a sentence-embedding model on pairs drawn from the few
-labelled examples, then fits a classification head on the embeddings. Both
+labeled examples, then fits a classification head on the embeddings. Both
 happen inside one SetFit Trainer.train() call, which is why training stays a
 single script.
 """

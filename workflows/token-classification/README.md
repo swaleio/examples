@@ -3,7 +3,7 @@
 Fine-tunes an encoder model to tag named entities, word by word, and scores it
 the way named-entity recognition is usually scored: an entity counts only when
 its type and its exact span of words are right. The default data is WIESP 2022,
-entities such as instruments, missions and organisations in astrophysics
+entities such as instruments, missions and organizations in astrophysics
 papers.
 
 | Step | Task definition | Compute |

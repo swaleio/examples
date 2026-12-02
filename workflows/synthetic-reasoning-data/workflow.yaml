@@ -1,5 +1,5 @@
 name: Generate synthetic chain-of-thought data
-description: Has a reasoning model solve maths questions step by step and a judge model check each answer, and keeps the correct solutions as a fine-tuning dataset.
+description: Has a reasoning model solve math questions step by step and a judge model check each answer, and keeps the correct solutions as a fine-tuning dataset.
 compute_type: cpu-4
 
 inputs:

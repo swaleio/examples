@@ -133,7 +133,7 @@ blocks:
         args:
           sql: |
             -- Each query's own answer is the one document that counts as relevant. The
-            -- vectors are normalised, so their dot product is their cosine similarity.
+            -- vectors are normalized, so their dot product is their cosine similarity.
             CREATE TABLE vectors AS
               SELECT 'base' AS model, * FROM '${{env.WORKFLOW_STORAGE}}/vectors-base.parquet'
               UNION ALL

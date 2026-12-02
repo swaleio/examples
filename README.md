@@ -1,7 +1,7 @@
 # Swale example workflows
 
 Ready-to-run [Swale](https://swale.io) workflows for the jobs machine-learning
-teams run over and over: batch inference and labelling with an LLM, building
+teams run over and over: batch inference and labeling with an LLM, building
 datasets from documents, images and audio, fine-tuning and aligning models,
 evaluating, merging, quantizing and serving them. Each workflow is a YAML file
 built from the task definitions published by `swaleio` on Swale Hub, and splits
@@ -52,7 +52,7 @@ tools/check_workflows.py         the check CI runs on every workflow
 
 ## Workflows
 
-### Inference, labelling and evaluation with LLMs
+### Inference, labeling and evaluation with LLMs
 
 | Workflow | What it does | GPU steps |
 |----------|--------------|-----------|
@@ -60,7 +60,7 @@ tools/check_workflows.py         the check CI runs on every workflow
 | [label-text](workflows/label-text) | Labels texts with one of a fixed set of labels and measures agreement | vLLM batch |
 | [classify-images](workflows/classify-images) | Labels images with a vision-language model and measures agreement | vLLM batch |
 | [detect-objects](workflows/detect-objects) | Finds objects as bounding boxes with a vision-language model | vLLM batch |
-| [caption-video](workflows/caption-video) | Captions a video frame by frame and summarises it | vLLM batch |
+| [caption-video](workflows/caption-video) | Captions a video frame by frame and summarizes it | vLLM batch |
 | [ocr-pages](workflows/ocr-pages) | Transcribes a PDF page by page with a vision-language model | vLLM batch |
 | [synthetic-reasoning-data](workflows/synthetic-reasoning-data) | Builds a chain-of-thought dataset, judged against references | vLLM batch |
 | [llm-as-a-judge](workflows/llm-as-a-judge) | Scores a model's answers from 1 to 10 with a judge model | vLLM batch |
@@ -90,8 +90,8 @@ tools/check_workflows.py         the check CI runs on every workflow
 | [dpo-alignment](workflows/dpo-alignment) | Aligns a model with DPO and measures its win rate with a judge | TRL DPO, vLLM batch |
 | [kto-alignment](workflows/kto-alignment) | Aligns a model with KTO and measures its win rate with a judge | TRL KTO, vLLM batch |
 | [reward-model](workflows/reward-model) | Trains a reward model and scores held-out preference pairs | TRL reward |
-| [grpo-math](workflows/grpo-math) | Trains maths reasoning with GRPO and a checked reward | TRL GRPO, lm-eval |
-| [rloo-math](workflows/rloo-math) | Trains maths reasoning with RLOO and a checked reward | TRL RLOO, lm-eval |
+| [grpo-math](workflows/grpo-math) | Trains math reasoning with GRPO and a checked reward | TRL GRPO, lm-eval |
+| [rloo-math](workflows/rloo-math) | Trains math reasoning with RLOO and a checked reward | TRL RLOO, lm-eval |
 | [distill-model](workflows/distill-model) | Distills a larger model into a smaller one | TRL distillation, lm-eval |
 | [vlm-finetune](workflows/vlm-finetune) | Fine-tunes a vision-language model and compares accuracy | TRL SFT, vLLM batch |
 
@@ -101,7 +101,7 @@ tools/check_workflows.py         the check CI runs on every workflow
 |----------|--------------|-----------|
 | [merge-models](workflows/merge-models) | Merges two fine-tunes with mergekit and scores all three | lm-eval |
 | [quantize-and-pick](workflows/quantize-and-pick) | Quantizes to several presets and keeps the smallest good one | llama.cpp |
-| [score-gguf](workflows/score-gguf) | Scores a GGUF model's maths answers on a CPU, with parallel clients | none by default |
+| [score-gguf](workflows/score-gguf) | Scores a GGUF model's math answers on a CPU, with parallel clients | none by default |
 
 ### Training task-specific models with scripts
 
@@ -111,7 +111,7 @@ tools/check_workflows.py         the check CI runs on every workflow
 | [text-regression](workflows/text-regression) | Fine-tunes an encoder to predict a number per text | training, prediction |
 | [token-classification](workflows/token-classification) | Fine-tunes an encoder to tag named entities | training, tagging |
 | [extractive-qa](workflows/extractive-qa) | Fine-tunes a model to find answers in long documents | training, scoring tokens |
-| [summarization](workflows/summarization) | Fine-tunes a sequence-to-sequence model to summarise | training, generation |
+| [summarization](workflows/summarization) | Fine-tunes a sequence-to-sequence model to summarize | training, generation |
 | [translation](workflows/translation) | Fine-tunes a translation model | training, generation |
 | [sentence-embeddings](workflows/sentence-embeddings) | Fine-tunes a sentence-embedding model for retrieval | training, embedding |
 | [setfit-classifier](workflows/setfit-classifier) | Trains a few-shot classifier with SetFit | training, prediction |

@@ -1,8 +1,8 @@
-"""Checks, resizes and normalises images for a vision model, on a CPU.
+"""Checks, resizes and normalizes images for a vision model, on a CPU.
 
 Every image is decoded and checked; one that cannot be decoded is dropped and
 counted. The rest are converted to RGB, resized to the model's input size and
-normalised with the model's own mean and standard deviation, read from its
+normalized with the model's own mean and standard deviation, read from its
 preprocessor_config.json. Each split is written as one file of float32 pixel
 arrays, its labels and its shape, which the training task memory-maps, so it
 spends its GPU time training.

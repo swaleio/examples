@@ -67,7 +67,7 @@ blocks:
               FROM '${{env.WORKFLOW_STORAGE}}/eval.parquet';
 
       check_images:
-        name: Check, resize and normalise the images
+        name: Check, resize and normalize the images
         uses: swaleio/python-3-13
         start_on:
           - fetch_scripts

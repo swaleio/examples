@@ -127,7 +127,7 @@ blocks:
         args:
           sql: |
             -- Each pair is judged with the aligned answer first on even rows and second on odd
-            -- rows, so a judge that prefers one position does not favour either model.
+            -- rows, so a judge that prefers one position does not favor either model.
             CREATE TABLE pairs AS
               SELECT p.custom_id, p.prompt,
                      b.response.body.choices[1].message.content AS base,

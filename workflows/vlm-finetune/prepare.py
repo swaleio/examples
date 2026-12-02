@@ -1,4 +1,4 @@
-"""Turns a labelled image dataset into chat-format training rows for a vision-language model, on a CPU.
+"""Turns a labeled image dataset into chat-format training rows for a vision-language model, on a CPU.
 
 Each row becomes a prompt, a user turn holding the image and a question, and a
 completion, an assistant turn holding the answer: the image's label. With prompt

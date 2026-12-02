@@ -1,7 +1,7 @@
 """Turns question and context pairs into overlapping token windows for extractive QA, on a CPU.
 
 A context longer than one window is split into several, overlapping by --stride
-tokens. Training windows are labelled with the answer's start and end token,
+tokens. Training windows are labeled with the answer's start and end token,
 or with the first token when the answer is not inside the window. Evaluation
 windows keep each token's character offsets in the context, so answers can be
 read back out of the text later.

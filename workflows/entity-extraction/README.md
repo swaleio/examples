@@ -1,6 +1,6 @@
 # Extract named entities with GLiNER
 
-Finds named entities of the types you name, such as people, organisations,
+Finds named entities of the types you name, such as people, organizations,
 places and dates, in a collection of texts, with GLiNER. GLiNER takes the types
 as plain words when it runs, so there is nothing to train. The texts are split
 into shards that several CPU tasks read at the same time, and SQL gathers what
