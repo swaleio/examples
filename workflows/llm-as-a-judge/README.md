@@ -12,7 +12,7 @@ Run it on two models to compare them, or before and after a fine-tune.
 | Answer | `swaleio/vllm-batch` | `a100-1` |
 | Join answers to prompts, write one judge request per answer | `swaleio/duckdb` | `cpu-4` |
 | Judge | `swaleio/vllm-batch` | `a100-1` |
-| Summarise the scores | `swaleio/duckdb` | `cpu-4` |
+| Summarize the scores | `swaleio/duckdb` | `cpu-4` |
 
 Every step is its own task. vLLM's structured outputs hold the judge to a
 number from 1 to 10, and its thinking is turned off, so it answers at once.

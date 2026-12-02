@@ -10,7 +10,7 @@ expression over the dataset's columns to predict something else.
 | Fetch this repository's scripts at `examples_ref` | `swaleio/git-clone` | `cpu-4` |
 | Fetch the model | `swaleio/hf-download` | `cpu-4` |
 | Prepare the splits and compute the target, print its range | `swaleio/duckdb` | `cpu-4` |
-| Decode, check, resize and normalise every image ([`preprocess.py`](../image-classification/preprocess.py)) | `swaleio/python-3-13` | `cpu-4` |
+| Decode, check, resize and normalize every image ([`preprocess.py`](../image-classification/preprocess.py)) | `swaleio/python-3-13` | `cpu-4` |
 | Train with one output and a mean-squared-error loss ([`train.py`](../image-classification/train.py) `--regression`) | `swaleio/transformers` | `a100-1` |
 | Predict the eval split ([`predict.py`](../image-classification/predict.py)) | `swaleio/transformers` | `a100-1` |
 | Compute mean absolute error, root mean squared error, correlation and exact counts | `swaleio/duckdb` | `cpu-4` |

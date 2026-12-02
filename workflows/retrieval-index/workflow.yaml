@@ -11,7 +11,7 @@ inputs:
     default: BAAI/bge-small-en-v1.5
   query:
     description: A question to test the index with.
-    default: How does Docling recognise the structure of tables?
+    default: How does Docling recognize the structure of tables?
   hub_repo:
     description: Hugging Face dataset repo to upload the index to, as namespace/name. Leave empty to keep it on the workspace only.
     default: ""

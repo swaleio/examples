@@ -1,6 +1,6 @@
 """Scores predicted answers with exact match and token F1, on a CPU, with the standard library only.
 
-Both compare normalised text: lower case, without punctuation, articles or
+Both compare normalized text: lower case, without punctuation, articles or
 extra spaces. A question with several reference answers takes the best score
 over them.
 """
@@ -12,14 +12,14 @@ import string
 from collections import Counter
 
 
-def normalise(text):
+def normalize(text):
     text = "".join(ch for ch in text.lower() if ch not in set(string.punctuation))
     text = re.sub(r"\b(a|an|the)\b", " ", text)
     return " ".join(text.split())
 
 
 def f1(prediction, reference):
-    predicted, gold = normalise(prediction).split(), normalise(reference).split()
+    predicted, gold = normalize(prediction).split(), normalize(reference).split()
     common = sum((Counter(predicted) & Counter(gold)).values())
     if not predicted or not gold:
         return float(predicted == gold)
@@ -40,7 +40,7 @@ def main():
         for line in f:
             row = json.loads(line)
             references = row["answers"]["text"]
-            exact += max(float(normalise(row["prediction"]) == normalise(r)) for r in references)
+            exact += max(float(normalize(row["prediction"]) == normalize(r)) for r in references)
             overlap += max(f1(row["prediction"], r) for r in references)
             count += 1
     scores = {"questions": count, "exact_match": round(100 * exact / count, 2), "f1": round(100 * overlap / count, 2)}

@@ -1,5 +1,5 @@
 name: Score answers with an LLM as a judge
-description: Answers a set of prompts with one model, has a stronger judge model score every answer from 1 to 10, and summarises the scores.
+description: Answers a set of prompts with one model, has a stronger judge model score every answer from 1 to 10, and summarizes the scores.
 compute_type: cpu-4
 
 inputs:
@@ -109,8 +109,8 @@ blocks:
           input_file: ${{env.WORKFLOW_STORAGE}}/judge-requests.jsonl
           output_file: ${{env.WORKFLOW_STORAGE}}/scores.jsonl
 
-      summarise:
-        name: Summarise scores
+      summarize:
+        name: Summarize scores
         uses: swaleio/duckdb
         start_on:
           - judge

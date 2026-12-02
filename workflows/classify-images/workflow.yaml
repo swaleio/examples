@@ -89,13 +89,13 @@ blocks:
           - label
         args:
           sql: |
-            CREATE TABLE labelled AS
+            CREATE TABLE labeled AS
               SELECT i.*, trim(r.response.body.choices[1].message.content) AS llm_label
               FROM '${{env.WORKFLOW_STORAGE}}/images.parquet' i
               JOIN read_json('${{env.WORKFLOW_STORAGE}}/results.jsonl') r USING (custom_id)
               ORDER BY custom_id;
-            SELECT llm_label, count(*) AS images FROM labelled GROUP BY ALL ORDER BY images DESC;
-            COPY labelled TO '${{env.WORKFLOW_STORAGE}}/labels.parquet' (FORMAT parquet);
+            SELECT llm_label, count(*) AS images FROM labeled GROUP BY ALL ORDER BY images DESC;
+            COPY labeled TO '${{env.WORKFLOW_STORAGE}}/labels.parquet' (FORMAT parquet);
 
       compare:
         name: Compare when existing labels are given

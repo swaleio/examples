@@ -1,5 +1,5 @@
-name: Train maths reasoning with GRPO
-description: Trains a model on maths word problems with TRL's GRPO, rewarding answers that match the reference, and compares its GSM8K score before and after.
+name: Train math reasoning with GRPO
+description: Trains a model on math word problems with TRL's GRPO, rewarding answers that match the reference, and compares its GSM8K score before and after.
 compute_type: cpu-4
 
 inputs:

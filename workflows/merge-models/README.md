@@ -9,7 +9,7 @@ NuMind's extraction model, both fine-tuned from Qwen2.5-0.5B.
 
 Both fine-tunes must come from `base` itself. A model built by long further
 pretraining has moved too far from it: Qwen2.5-Coder-0.5B-Instruct, merged
-with Qwen2.5-0.5B-Instruct this way, answered maths questions with strings of
+with Qwen2.5-0.5B-Instruct this way, answered math questions with strings of
 zeros.
 
 | Step | Task definition | Compute |

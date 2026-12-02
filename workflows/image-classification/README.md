@@ -2,7 +2,7 @@
 
 Fine-tunes a vision transformer to put images into classes, here bean leaves
 into healthy, angular leaf spot and bean rust, and measures it on held-out
-images. Checking, resizing and normalising the images runs on a CPU, so the
+images. Checking, resizing and normalizing the images runs on a CPU, so the
 GPU is held only for training and prediction.
 
 | Step | Task definition | Compute |
@@ -10,7 +10,7 @@ GPU is held only for training and prediction.
 | Fetch this repository's scripts at `examples_ref` | `swaleio/git-clone` | `cpu-4` |
 | Fetch the model | `swaleio/hf-download` | `cpu-4` |
 | Prepare the splits, count each label | `swaleio/duckdb` | `cpu-4` |
-| Decode, check, resize and normalise every image ([`preprocess.py`](preprocess.py)) | `swaleio/python-3-13` | `cpu-4` |
+| Decode, check, resize and normalize every image ([`preprocess.py`](preprocess.py)) | `swaleio/python-3-13` | `cpu-4` |
 | Train ([`train.py`](train.py)) | `swaleio/transformers` | `a100-1` |
 | Predict the eval split ([`predict.py`](predict.py)) | `swaleio/transformers` | `a100-1` |
 | Compute accuracy, per-class F1 and macro F1 | `swaleio/duckdb` | `cpu-4` |

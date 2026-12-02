@@ -2,7 +2,7 @@
 
 Describes a video in words. FFmpeg takes one frame every few seconds, a
 vision-language model writes a one-sentence caption of each frame, and the same
-model then reads the timed captions and summarises the whole video in a
+model then reads the timed captions and summarizes the whole video in a
 paragraph.
 
 | Step | Task definition | Compute |
@@ -12,7 +12,7 @@ paragraph.
 | Write one caption request per frame, with the frame inline | `swaleio/duckdb` | `cpu-4` |
 | Caption the frames | `swaleio/vllm-batch` | `a100-1` |
 | Join captions to their times, write the summary request | `swaleio/duckdb` | `cpu-4` |
-| Summarise the video | `swaleio/vllm-batch` | `a100-1` |
+| Summarize the video | `swaleio/vllm-batch` | `a100-1` |
 | Write the summary out and print it | `swaleio/duckdb` | `cpu-4` |
 
 Every step is its own task.

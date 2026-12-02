@@ -1,7 +1,7 @@
 # Distill a larger model into a smaller one
 
 Teaches a small model to behave like a larger one of the same family on your
-prompts. The student answers maths prompts and learns to match the teacher's
+prompts. The student answers math prompts and learns to match the teacher's
 word-by-word distribution over the answer; the student is scored on GSM8K's
 test split before and after.
 

@@ -1,5 +1,5 @@
 name: Score a GGUF model on a CPU
-description: Serves a quantized GGUF model with llama.cpp on a CPU, has parallel client tasks answer GSM8K maths questions through it, and reports accuracy and speed.
+description: Serves a quantized GGUF model with llama.cpp on a CPU, has parallel client tasks answer GSM8K math questions through it, and reports accuracy and speed.
 compute_type: cpu-4
 
 inputs:

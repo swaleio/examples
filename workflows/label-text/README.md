@@ -9,13 +9,13 @@ and prints a confusion table.
 | Step | Task definition | Compute |
 |------|-----------------|---------|
 | Fetch the model | `swaleio/hf-download` | `cpu-4` |
-| Write one labelling request per text | `swaleio/duckdb` | `cpu-4` |
+| Write one labeling request per text | `swaleio/duckdb` | `cpu-4` |
 | Label | `swaleio/vllm-batch` | `a100-1` |
 | Join labels to texts, count each label, write Parquet | `swaleio/duckdb` | `cpu-4` |
 | Measure agreement with existing labels, when `gold_column` is set | `swaleio/duckdb` | `cpu-4` |
 | Upload to the Hugging Face Hub, when `hub_repo` is set | `swaleio/hf-upload` | `cpu-4` |
 
-Every step is its own task; only labelling holds a GPU.
+Every step is its own task; only labeling holds a GPU.
 
 ## Inputs
 

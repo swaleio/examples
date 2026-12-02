@@ -2,7 +2,7 @@
 
 Measures how well a quantized model answers, and how fast, in the exact GGUF
 file you would ship. llama.cpp serves the model on a CPU compute type, several
-client tasks answer GSM8K maths questions through that one server at the same
+client tasks answer GSM8K math questions through that one server at the same
 time, and the last step checks each answer against the reference and reports
 the accuracy and the tokens per second.
 
@@ -22,7 +22,7 @@ library. The server needs no GPU; give it `a100-1` instead and llama.cpp
 offloads the model to the GPU.
 
 The model is asked to reason step by step and put its final answer within
-`\boxed{}`, the form Qwen's models are trained to answer maths in. The score
+`\boxed{}`, the form Qwen's models are trained to answer math in. The score
 takes the number in its last `\boxed{}`, or the last number in its reply when
 it has none, and the report also says how often it boxed its answer.
 

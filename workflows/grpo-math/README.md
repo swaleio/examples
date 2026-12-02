@@ -1,9 +1,9 @@
-# Train maths reasoning with GRPO
+# Train math reasoning with GRPO
 
-Trains a model to solve maths word problems with group relative policy
+Trains a model to solve math word problems with group relative policy
 optimization. For each question the model writes several answers;
 TRL's `accuracy_reward` gives 1 to the answers whose final result matches the
-reference, checked with `math-verify`, and the model learns to favour them. The
+reference, checked with `math-verify`, and the model learns to favor them. The
 base model and the trained model are both scored on GSM8K's test split.
 
 | Step | Task definition | Compute |

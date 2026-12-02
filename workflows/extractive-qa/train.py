@@ -1,4 +1,4 @@
-"""Fine-tunes an extractive question-answering model on labelled windows, on a GPU.
+"""Fine-tunes an extractive question-answering model on labeled windows, on a GPU.
 
 The training loop is the one step of the workflow that stays a single script:
 it holds the model, the optimizer and the batches together on one GPU.

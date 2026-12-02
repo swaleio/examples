@@ -1,8 +1,8 @@
 # Train a few-shot classifier with SetFit
 
-Trains a text classifier from a few labelled examples per class with SetFit:
+Trains a text classifier from a few labeled examples per class with SetFit:
 it fine-tunes a sentence-embedding model on pairs of the examples, then fits a
-classification head on the embeddings. Useful when labelling hundreds of
+classification head on the embeddings. Useful when labeling hundreds of
 examples is not an option. The prediction and the scores are separate steps.
 
 | Step | Task definition | Compute |
