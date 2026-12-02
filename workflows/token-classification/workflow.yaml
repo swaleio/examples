@@ -1,5 +1,5 @@
-name: Token classification
-description: Fine-tunes an encoder model to tag named entities word by word, with tag alignment on a CPU, training and tagging on a GPU, and entity-level F1 computed on a CPU.
+name: Fine-tune an encoder for token classification
+description: Fine-tunes an encoder model to tag named entities word by word, with tag alignment on a CPU, training and tagging on a GPU, and entity-level F1 on a CPU.
 compute_type: cpu-4
 
 inputs:

@@ -1,4 +1,4 @@
-name: Semantic deduplication
+name: Remove semantic duplicates from a dataset
 description: Embeds every row of a dataset with vLLM batch inference, finds pairs of rows that mean nearly the same, and writes the dataset without the near-duplicates.
 compute_type: cpu-4
 

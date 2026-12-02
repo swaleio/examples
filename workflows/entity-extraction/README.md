@@ -1,4 +1,4 @@
-# Entity extraction with GLiNER
+# Extract named entities with GLiNER
 
 Finds named entities of the types you name, such as people, organisations,
 places and dates, in a collection of texts, with GLiNER. GLiNER takes the types

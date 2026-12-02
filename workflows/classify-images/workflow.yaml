@@ -1,5 +1,5 @@
 name: Classify images with a vision-language model
-description: Labels every image in a dataset with one of a fixed set of labels, using a vision-language model through vLLM batch inference, and measures agreement with existing labels.
+description: Labels each image with one of a fixed set of labels, using a vision-language model through vLLM batch inference, and measures agreement with existing labels.
 compute_type: cpu-4
 
 inputs:

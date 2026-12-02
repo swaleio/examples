@@ -1,5 +1,5 @@
 name: Build a retrieval index
-description: Converts PDFs to chunks of text with Docling, embeds every chunk with Text Embeddings Inference, stores chunks and vectors as a Parquet index, and answers a test query from it.
+description: Splits PDFs into text chunks with Docling, embeds them with Text Embeddings Inference, stores them as a Parquet index, and answers a test query.
 compute_type: cpu-4
 
 inputs:

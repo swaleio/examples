@@ -1,4 +1,4 @@
-# Translation
+# Fine-tune a translation model
 
 Fine-tunes a translation model on sentence pairs, then translates every
 held-out sentence and scores the translations with BLEU and chrF. The default

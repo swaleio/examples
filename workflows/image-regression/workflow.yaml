@@ -1,4 +1,4 @@
-name: Image regression
+name: Fine-tune a vision transformer for image regression
 description: Fine-tunes a vision transformer to predict a number for each image, here how many objects are annotated in it, with error measures computed in SQL.
 compute_type: cpu-4
 

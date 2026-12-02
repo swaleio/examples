@@ -1,4 +1,4 @@
-# Text classification
+# Fine-tune an encoder for text classification
 
 Fine-tunes an encoder model, such as ModernBERT, to put texts into classes, and
 measures it on held-out rows. The work is split so that only training and

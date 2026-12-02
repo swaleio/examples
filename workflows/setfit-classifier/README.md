@@ -1,4 +1,4 @@
-# Few-shot classifier with SetFit
+# Train a few-shot classifier with SetFit
 
 Trains a text classifier from a few labelled examples per class with SetFit:
 it fine-tunes a sentence-embedding model on pairs of the examples, then fits a

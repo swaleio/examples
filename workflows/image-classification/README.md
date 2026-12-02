@@ -1,4 +1,4 @@
-# Image classification
+# Fine-tune a vision transformer for image classification
 
 Fine-tunes a vision transformer to put images into classes, here bean leaves
 into healthy, angular leaf spot and bean rust, and measures it on held-out

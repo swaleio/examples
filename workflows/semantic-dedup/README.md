@@ -1,4 +1,4 @@
-# Semantic deduplication
+# Remove semantic duplicates from a dataset
 
 Removes rows that say nearly the same thing in different words, which exact
 deduplication misses. vLLM embeds every row, a short NumPy script compares

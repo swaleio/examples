@@ -1,5 +1,5 @@
-name: Quantize and pick
-description: Converts a model to GGUF, quantizes it to several presets in parallel, measures each preset's perplexity and speed, and uploads the smallest one within a perplexity budget.
+name: Quantize a model and pick the best preset
+description: Converts a model to GGUF, quantizes it to several presets in parallel, measures their perplexity and speed, and uploads the smallest within a perplexity budget.
 compute_type: cpu-4
 
 inputs:

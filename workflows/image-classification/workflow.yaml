@@ -1,5 +1,5 @@
-name: Image classification
-description: Fine-tunes a vision transformer to classify images, with image checks and resizing on a CPU, training and prediction on a GPU, and accuracy and macro F1 computed in SQL.
+name: Fine-tune a vision transformer for image classification
+description: Fine-tunes a vision transformer to classify images, with resizing on a CPU, training and prediction on a GPU, and accuracy and macro F1 in SQL.
 compute_type: cpu-4
 
 inputs:

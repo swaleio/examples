@@ -1,5 +1,5 @@
-name: Extractive question answering
-description: Fine-tunes a question-answering model to find answers inside long documents, with windowing on a CPU, training and scoring tokens on a GPU, and answer picking and exact match and F1 on a CPU.
+name: Fine-tune a model for extractive question answering
+description: Fine-tunes a question-answering model on a GPU to find answers inside long documents, with windowing, answer picking, exact match and F1 on CPUs.
 compute_type: cpu-4
 
 inputs:

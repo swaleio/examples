@@ -1,4 +1,4 @@
-name: Translation
+name: Fine-tune a translation model
 description: Fine-tunes a translation model on sentence pairs, with tokenizing on a CPU, training and generation on a GPU, and BLEU and chrF computed on a CPU.
 compute_type: cpu-4
 

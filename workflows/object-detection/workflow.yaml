@@ -1,5 +1,5 @@
-name: Object detection
-description: Fine-tunes an object detector on annotated images, with an annotation check and COCO conversion on a CPU, training and detection on a GPU, and COCO mean average precision and sample drawings on a CPU.
+name: Fine-tune an object detection model
+description: Fine-tunes an object detector on annotated images on a GPU, with annotation checks, COCO conversion, mean average precision and sample drawings on CPUs.
 compute_type: cpu-4
 
 inputs:

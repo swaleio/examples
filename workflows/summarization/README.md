@@ -1,4 +1,4 @@
-# Summarisation
+# Fine-tune a model to write news summaries
 
 Fine-tunes a sequence-to-sequence model, such as Flan-T5, to summarise news
 articles, then generates a summary of every held-out article and scores the

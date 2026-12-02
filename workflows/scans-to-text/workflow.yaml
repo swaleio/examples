@@ -1,4 +1,4 @@
-name: Scanned images to text
+name: Extract text from scanned images with Tesseract
 description: Reads the text of a list of scanned page images with Tesseract, one task per image, and collects the text and word confidences into one Parquet dataset.
 compute_type: cpu-4
 

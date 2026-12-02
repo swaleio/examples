@@ -1,5 +1,5 @@
 name: Embed a dataset
-description: Serves an embedding model with Text Embeddings Inference and embeds every row of a dataset with several client tasks in parallel, one per shard, into one Parquet file.
+description: Serves an embedding model with Text Embeddings Inference and embeds every row of a dataset into one Parquet file, with one client task per shard in parallel.
 compute_type: cpu-4
 
 inputs:

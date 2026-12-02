@@ -1,4 +1,4 @@
-# Text regression
+# Fine-tune an encoder for text regression
 
 Fine-tunes an encoder model to predict a number for each text. The default data
 is FineWeb-Edu's set of web pages scored from 0 to 5 for educational value, the

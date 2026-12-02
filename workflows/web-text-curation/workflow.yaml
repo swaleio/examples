@@ -1,5 +1,5 @@
-name: Web text curation with datatrove
-description: Cleans a sample of web text the way pre-training datasets are built, with datatrove quality filters and MinHash near-duplicate removal, one task per stage, all on CPUs.
+name: Curate web text with datatrove
+description: Cleans a sample of web text the way pre-training datasets are built, with datatrove quality filters and MinHash deduplication, one task per stage, all on CPUs.
 compute_type: cpu-4
 
 inputs:

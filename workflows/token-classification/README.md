@@ -1,4 +1,4 @@
-# Token classification
+# Fine-tune an encoder for token classification
 
 Fine-tunes an encoder model to tag named entities, word by word, and scores it
 the way named-entity recognition is usually scored: an entity counts only when

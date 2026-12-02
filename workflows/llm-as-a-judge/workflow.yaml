@@ -1,4 +1,4 @@
-name: LLM as a judge
+name: Score answers with an LLM as a judge
 description: Answers a set of prompts with one model, has a stronger judge model score every answer from 1 to 10, and summarises the scores.
 compute_type: cpu-4
 

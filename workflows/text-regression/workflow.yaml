@@ -1,5 +1,5 @@
-name: Text regression
-description: Fine-tunes an encoder model to predict a number for each text, here an educational-value score, with tokenizing on a CPU, training on a GPU, and error measures computed in SQL.
+name: Fine-tune an encoder for text regression
+description: Fine-tunes an encoder model to predict a number for each text, here an educational-value score, with training on a GPU and error measures in SQL.
 compute_type: cpu-4
 
 inputs:

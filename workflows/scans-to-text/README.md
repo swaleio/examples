@@ -1,4 +1,4 @@
-# Scanned images to text
+# Extract text from scanned images with Tesseract
 
 Reads the text of scanned pages with Tesseract OCR. Each scan is fetched and
 read in its own tasks, all at the same time: once as plain text, and once as a

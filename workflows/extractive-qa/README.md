@@ -1,4 +1,4 @@
-# Extractive question answering
+# Fine-tune a model for extractive question answering
 
 Fine-tunes a question-answering model to find the span of a document that
 answers a question, here on long COVID-19 research papers, starting from a

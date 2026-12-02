@@ -1,5 +1,5 @@
 name: Detect objects with a vision-language model
-description: Asks a vision-language model for the bounding boxes of chosen objects in every image, compares the counts with existing annotations, and draws the boxes on sample images.
+description: Asks a vision-language model for the bounding boxes of chosen objects in every image, compares the counts with annotations, and draws boxes on samples.
 compute_type: cpu-4
 
 inputs:

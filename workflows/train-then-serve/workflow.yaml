@@ -1,4 +1,4 @@
-name: Train then serve
+name: Fine-tune a model then serve it with vLLM
 description: Fine-tunes a small chat model with TRL, serves the result through vLLM's OpenAI-compatible server, and checks it answers.
 compute_type: cpu-4
 

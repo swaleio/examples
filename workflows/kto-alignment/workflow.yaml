@@ -1,5 +1,5 @@
 name: Align a model with KTO
-description: Aligns a chat model to answers labelled good or bad with TRL's KTO, then has a judge model compare its answers with the base model's on held-out prompts and reports the win rate.
+description: Aligns a chat model to answers labelled good or bad with TRL's KTO, then measures its win rate against the base model on held-out prompts with a judge model.
 compute_type: cpu-4
 
 inputs:

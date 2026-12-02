@@ -1,4 +1,4 @@
-# Web text curation with datatrove
+# Curate web text with datatrove
 
 Cleans web text the way pre-training datasets such as FineWeb are built, with
 Hugging Face's datatrove: quality rules drop pages of boilerplate, lists and

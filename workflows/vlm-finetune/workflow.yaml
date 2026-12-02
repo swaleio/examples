@@ -1,5 +1,5 @@
 name: Fine-tune a vision-language model
-description: Fine-tunes a small vision-language model to answer a question about images with TRL, then has the base and the fine-tuned model answer held-out images through vLLM and compares their accuracy.
+description: Fine-tunes a small vision-language model with TRL to answer a question about images, then compares its accuracy with the base model's on held-out images.
 compute_type: cpu-4
 
 inputs:

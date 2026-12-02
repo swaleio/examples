@@ -1,4 +1,4 @@
-# Object detection
+# Fine-tune an object detection model
 
 Fine-tunes an object detector, RT-DETRv2, to find and box chosen kinds of
 objects, here safety equipment and machinery on construction sites. The

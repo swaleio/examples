@@ -1,4 +1,4 @@
-# Quantize and pick
+# Quantize a model and pick the best preset
 
 Finds the smallest quantized version of a model that still holds up. The model
 is converted to a 16-bit GGUF file once; then each quantization preset is

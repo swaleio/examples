@@ -1,4 +1,4 @@
-# PDFs to a Markdown dataset
+# Convert PDFs to a Markdown dataset
 
 Turns a list of PDFs into a text dataset. Each PDF is fetched and converted to
 Markdown by Docling in its own pair of tasks, and all the pairs run at the same

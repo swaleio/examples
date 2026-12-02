@@ -1,4 +1,4 @@
-# Train then serve
+# Fine-tune a model then serve it with vLLM
 
 Fine-tunes a small chat model and serves it right away through vLLM's
 OpenAI-compatible server, inside the same run. A smoke test waits for the

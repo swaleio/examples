@@ -1,4 +1,4 @@
-# Synthetic chain-of-thought data
+# Generate synthetic chain-of-thought data
 
 Builds a reasoning dataset for fine-tuning. A reasoning model solves each
 question step by step; a second model, the judge, compares each solution's

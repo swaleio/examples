@@ -1,4 +1,4 @@
-name: PDFs to a Markdown dataset
+name: Convert PDFs to a Markdown dataset
 description: Converts a list of PDFs to Markdown with Docling, one task per document, and collects the results into one Parquet dataset.
 compute_type: cpu-4
 

@@ -1,4 +1,4 @@
-name: Few-shot classifier with SetFit
+name: Train a few-shot classifier with SetFit
 description: Trains a text classifier from a handful of examples per label with SetFit, then predicts the eval split on a GPU and computes accuracy and macro F1 in SQL.
 compute_type: cpu-4
 

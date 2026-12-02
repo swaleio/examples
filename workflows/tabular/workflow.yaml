@@ -1,4 +1,4 @@
-name: Tabular classification and regression
+name: Train a gradient-boosted model on tabular data
 description: Profiles a table and splits it with SQL, trains a gradient-boosted trees model with scikit-learn, and evaluates it on held-out rows, all on CPUs.
 compute_type: cpu-4
 

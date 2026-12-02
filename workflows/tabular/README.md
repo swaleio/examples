@@ -1,4 +1,4 @@
-# Tabular classification and regression
+# Train a gradient-boosted model on tabular data
 
 Trains a gradient-boosted trees model on a table with scikit-learn, entirely on
 CPUs: DuckDB profiles the table and splits it, the model trains on one split,

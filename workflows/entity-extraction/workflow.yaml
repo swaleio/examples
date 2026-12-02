@@ -1,4 +1,4 @@
-name: Entity extraction with GLiNER
+name: Extract named entities with GLiNER
 description: Extracts named entities of types you name from a collection of texts with GLiNER, with no training, in several parallel CPU tasks, and aggregates them with SQL.
 compute_type: cpu-4
 

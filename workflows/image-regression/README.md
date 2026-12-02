@@ -1,4 +1,4 @@
-# Image regression
+# Fine-tune a vision transformer for image regression
 
 Fine-tunes a vision transformer to predict a number for each image. The default
 target is the number of objects annotated in each picture of a construction-site

@@ -1,5 +1,5 @@
-name: Sentence embeddings for retrieval
-description: Fine-tunes a sentence-embedding model on question and answer pairs, embeds held-out pairs with the base and the fine-tuned model, and compares their retrieval recall and MRR in SQL.
+name: Fine-tune sentence embeddings for retrieval
+description: Fine-tunes a sentence-embedding model on question and answer pairs, then compares its retrieval recall and MRR with the base model's on held-out pairs in SQL.
 compute_type: cpu-4
 
 inputs:

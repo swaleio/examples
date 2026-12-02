@@ -1,4 +1,4 @@
-name: Text classification
+name: Fine-tune an encoder for text classification
 description: Fine-tunes an encoder model to classify text, with tokenizing on a CPU, training and prediction on a GPU, and accuracy and macro F1 computed in SQL.
 compute_type: cpu-4
 

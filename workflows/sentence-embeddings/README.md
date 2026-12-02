@@ -1,4 +1,4 @@
-# Sentence embeddings for retrieval
+# Fine-tune sentence embeddings for retrieval
 
 Fine-tunes a sentence-embedding model with Sentence Transformers so that a
 question lands close to the text that answers it, then checks that retrieval
