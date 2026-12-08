@@ -124,6 +124,12 @@ Each workflow's README lists its steps, says which part stays one script and
 why, and gives the licenses of its default model, data and the packages its
 scripts install.
 
+## Feedback
+
+Report a problem with an example, or ask for a new one, in
+[swaleio/feedback](https://github.com/swaleio/feedback), and ask questions in
+[Discussions](https://github.com/orgs/swaleio/discussions).
+
 ## Licenses
 
 The workflows, scripts and tools in this repository are licensed under the
