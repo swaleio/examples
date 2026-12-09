@@ -1,0 +1,53 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": [
+    "Keeps the actions and the checker's own packages current, and lists the packages the example scripts install in the Dependency Dashboard.",
+    "Renovate merges its own pull requests rather than using GitHub's auto-merge, which waits only for required checks; main requires none, so it would merge before the check finished.",
+    "Schedules are in UTC, Renovate's default."
+  ],
+  "enabledManagers": [
+    "github-actions",
+    "pip_requirements"
+  ],
+  "pip_requirements": {
+    "managerFilePatterns": [
+      "/^requirements/[^/]+\\.txt$/",
+      "/^tools/requirements\\.txt$/"
+    ]
+  },
+  "packageRules": [
+    {
+      "description": "Every update but a major one goes in one pull request a week, which merges itself once the check passes. A major update waits for review in a pull request of its own.",
+      "matchUpdateTypes": [
+        "digest",
+        "minor",
+        "patch"
+      ],
+      "groupName": "non-major updates",
+      "automerge": true
+    },
+    {
+      "description": "The packages the example scripts install follow the task images they run on, and only running an example tests them; the check does not install them. Their updates are listed in the Dependency Dashboard, and a pull request opens only for one ticked there, which waits for review.",
+      "matchFileNames": [
+        "requirements/**"
+      ],
+      "dependencyDashboardApproval": true,
+      "groupName": null,
+      "automerge": false
+    },
+    {
+      "description": "A new release of an action or a Python package waits three days before Renovate offers it, so a compromised release is more likely to be caught before anything here runs it.",
+      "matchDatasources": [
+        "github-tags",
+        "github-releases",
+        "pypi"
+      ],
+      "minimumReleaseAge": "3 days"
+    }
+  ],
+  "schedule": [
+    "before 6am on monday"
+  ],
+  "dependencyDashboard": true,
+  "platformAutomerge": false
+}
