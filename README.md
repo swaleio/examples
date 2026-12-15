@@ -64,6 +64,7 @@ tools/check_workflows.py         the check CI runs on every workflow
 | [ocr-pages](workflows/ocr-pages) | Transcribes a PDF page by page with a vision-language model | vLLM batch |
 | [synthetic-reasoning-data](workflows/synthetic-reasoning-data) | Builds a chain-of-thought dataset, judged against references | vLLM batch |
 | [llm-as-a-judge](workflows/llm-as-a-judge) | Scores a model's answers from 1 to 10 with a judge model | vLLM batch |
+| [best-of-n-answers](workflows/best-of-n-answers) | Samples several answers per question and keeps the best-scored one | vLLM batch, reward model |
 
 ### Datasets from documents, images, audio and text
 
