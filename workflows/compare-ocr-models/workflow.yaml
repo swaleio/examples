@@ -1,0 +1,161 @@
+name: Compare OCR models on a benchmark
+description: Has every candidate OCR model read the same pages on its own GPU, then scores each one against the benchmark's own checks and ranks them.
+compute_type: cpu-4
+
+inputs:
+  models:
+    description: OCR models to compare, as a JSON array of Hugging Face repo ids; one GPU task reads with each.
+    default: '["Qwen/Qwen3-VL-2B-Instruct", "lightonai/LightOnOCR-2-1B", "zai-org/GLM-OCR"]'
+  benchmark:
+    description: Hugging Face dataset holding the pages and the checks.
+    default: allenai/olmOCR-bench
+  tests:
+    description: Which of the benchmark's check files to score against, as a JSON array.
+    default: '["old_scans.jsonl"]'
+  benchmark_files:
+    description: Files of the dataset to download, as comma-separated glob patterns.
+    default: bench_data/old_scans.jsonl,bench_data/pdfs/old_scans/*
+  pages:
+    description: Pages to read; zero reads every page the checks refer to.
+    default: "40"
+  dpi:
+    description: Resolution the pages are rendered at.
+    default: "150"
+  instruction:
+    description: What each model is asked to do with a page.
+    default: Read this page and write everything on it as Markdown, in reading order. Give the text only.
+  max_tokens:
+    description: Longest reading of one page, in tokens.
+    default: "2048"
+  examples_ref:
+    description: Branch, tag or full commit SHA of swaleio/examples whose scripts run.
+    default: main
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch_scripts:
+        name: Fetch the example scripts
+        uses: swaleio/git-clone
+        args:
+          repository_url: https://github.com/swaleio/examples.git
+          revision: ${{inputs.examples_ref}}
+          dest: ${{env.WORKFLOW_STORAGE}}/examples
+
+      fetch_benchmark:
+        name: Fetch the benchmark
+        uses: swaleio/hf-download
+        args:
+          repo: ${{inputs.benchmark}}
+          repo_type: dataset
+          include: ${{inputs.benchmark_files}}
+          dest: ${{env.WORKFLOW_STORAGE}}/benchmark
+          token: ${{secrets.hf_token}}
+
+      render:
+        name: Render the pages the checks refer to
+        uses: swaleio/python-3-13
+        start_on:
+          - fetch_scripts
+          - fetch_benchmark
+        args:
+          script: |
+            import json, os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            scratch = os.environ["WORKFLOW_TASK_STORAGE"]
+            examples = f"{storage}/examples"
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", f"{scratch}/deps",
+                            "pypdfium2==5.15.2", "pillow==13.0.0"], check=True)
+            tests = json.loads("""${{inputs.tests}}""")
+            subprocess.run([sys.executable, f"{examples}/workflows/compare-ocr-models/render_pages.py",
+                            "--bench", f"{storage}/benchmark/bench_data", "--tests", *tests,
+                            "--dpi", "${{inputs.dpi}}", "--limit-pages", "${{inputs.pages}}",
+                            "--images", f"{storage}/images", "--output", f"{storage}/pages.jsonl"],
+                           env={**os.environ, "PYTHONPATH": f"{scratch}/deps"}, check=True)
+
+      each_model:
+        name: Read the pages with each model
+        start_on:
+          - render
+        for_each:
+          items: ${{inputs.models}}
+          block: read_with_model
+
+      score:
+        name: Score every model against the checks
+        uses: swaleio/python-3-13
+        start_on:
+          - each_model
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            scratch = os.environ["WORKFLOW_TASK_STORAGE"]
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", f"{scratch}/deps",
+                            "-r", f"{storage}/examples/requirements/cpu-ocr-bench.txt"], check=True)
+            # The scorer reads every model's folder under the benchmark's own directory.
+            subprocess.run([sys.executable, "-m", "olmocr.bench.benchmark",
+                            "--dir", f"{storage}/benchmark/bench_data"],
+                           env={**os.environ, "PYTHONPATH": f"{scratch}/deps"}, check=True)
+
+  read_with_model:
+    tasks:
+      fetch_model:
+        name: Fetch the model
+        uses: swaleio/hf-download
+        args:
+          repo: ${{tasks.each_model.for_each.item}}
+          dest: ${{env.WORKFLOW_TASK_STORAGE}}/model
+          token: ${{secrets.hf_token}}
+
+      requests:
+        name: Write one request per page
+        uses: swaleio/duckdb
+        args:
+          sql: |
+            COPY (
+              SELECT parse_filename(i.filename, true) AS custom_id,
+                     'POST' AS method, '/v1/chat/completions' AS url,
+                     {'model': '${{env.WORKFLOW_TASK_STORAGE}}/model',
+                      'messages': [{'role': 'user', 'content': [
+                        {'type': 'image_url', 'image_url': {'url': 'data:image/png;base64,' || base64(i.content)}},
+                        {'type': 'text', 'text': $$${{inputs.instruction}}$$}]}],
+                      'max_tokens': ${{inputs.max_tokens}},
+                      'temperature': 0} AS body
+              FROM read_blob('${{env.WORKFLOW_STORAGE}}/images/*.png') i
+              ORDER BY custom_id
+            ) TO '${{env.WORKFLOW_TASK_STORAGE}}/requests.jsonl' (FORMAT json);
+            SELECT count(*) AS pages FROM read_blob('${{env.WORKFLOW_STORAGE}}/images/*.png');
+
+      read:
+        name: Read the pages
+        uses: swaleio/vllm-batch
+        compute_type: a100-1
+        start_on:
+          - fetch_model
+          - requests
+        args:
+          model: ${{env.WORKFLOW_TASK_STORAGE}}/model
+          input_file: ${{env.WORKFLOW_TASK_STORAGE}}/requests.jsonl
+          output_file: ${{env.WORKFLOW_TASK_STORAGE}}/readings.jsonl
+
+      collect:
+        name: Write this model's readings where the scorer looks
+        uses: swaleio/python-3-13
+        start_on:
+          - read
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            scratch = os.environ["WORKFLOW_TASK_STORAGE"]
+            # The folder's name is what the scorer calls this candidate.
+            name = "${{tasks.each_model.for_each.item}}".replace("/", "__")
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/compare-ocr-models/write_markdown.py",
+                            "--pages", f"{storage}/pages.jsonl", "--readings", f"{scratch}/readings.jsonl",
+                            "--output", f"{storage}/benchmark/bench_data/{name}"], check=True)

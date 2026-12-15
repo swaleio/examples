@@ -62,6 +62,7 @@ tools/check_workflows.py         the check CI runs on every workflow
 | [detect-objects](workflows/detect-objects) | Finds objects as bounding boxes with a vision-language model | vLLM batch |
 | [caption-video](workflows/caption-video) | Captions a video frame by frame and summarizes it | vLLM batch |
 | [ocr-pages](workflows/ocr-pages) | Transcribes a PDF page by page with a vision-language model | vLLM batch |
+| [compare-ocr-models](workflows/compare-ocr-models) | Has several OCR models read the same pages and scores them against a benchmark | vLLM batch, one per model |
 | [synthetic-reasoning-data](workflows/synthetic-reasoning-data) | Builds a chain-of-thought dataset, judged against references | vLLM batch |
 | [llm-as-a-judge](workflows/llm-as-a-judge) | Scores a model's answers from 1 to 10 with a judge model | vLLM batch |
 | [best-of-n-answers](workflows/best-of-n-answers) | Samples several answers per question and keeps the best-scored one | vLLM batch, reward model |
