@@ -139,6 +139,7 @@ tools/check_workflows.py         the check CI runs on every workflow
 |----------|--------------|-----------|
 | [render-animation](workflows/render-animation) | Renders a Blender animation in parallel chunks and encodes it into a video | Blender |
 | [package-video-for-streaming](workflows/package-video-for-streaming) | Encodes a video at several sizes as HLS and writes the master playlist | none |
+| [video-clip-dataset](workflows/video-clip-dataset) | Cuts a video at its scene changes into a dataset you can search in words | vLLM batch, embedding |
 
 ### Science
 
