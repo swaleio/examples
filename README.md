@@ -73,6 +73,7 @@ tools/check_workflows.py         the check CI runs on every workflow
 | [scans-to-text](workflows/scans-to-text) | Reads scanned pages with Tesseract, one task per scan | none |
 | [transcribe-audio](workflows/transcribe-audio) | Transcribes audio or video files with whisper.cpp, one task per file | whisper.cpp |
 | [speech-dataset](workflows/speech-dataset) | Builds a speech-recognition dataset of transcribed clips | whisper.cpp |
+| [fine-tune-speech-model](workflows/fine-tune-speech-model) | Fine-tunes a speech model for one language and measures the gain | training, transcription |
 | [dataset-statistics](workflows/dataset-statistics) | Profiles, filters, deduplicates and re-packs a Parquet dataset | none |
 | [embed-dataset](workflows/embed-dataset) | Embeds every row with Text Embeddings Inference and parallel clients | TEI |
 | [retrieval-index](workflows/retrieval-index) | Builds a RAG index from PDFs and answers a test query | TEI |
