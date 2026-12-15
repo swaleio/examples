@@ -60,6 +60,7 @@ tools/check_workflows.py         the check CI runs on every workflow
 | [label-text](workflows/label-text) | Labels texts with one of a fixed set of labels and measures agreement | vLLM batch |
 | [classify-images](workflows/classify-images) | Labels images with a vision-language model and measures agreement | vLLM batch |
 | [detect-objects](workflows/detect-objects) | Finds objects as bounding boxes with a vision-language model | vLLM batch |
+| [track-objects-in-video](workflows/track-objects-in-video) | Follows the objects you name through a video and draws their masks | detection, tracking |
 | [caption-video](workflows/caption-video) | Captions a video frame by frame and summarizes it | vLLM batch |
 | [ocr-pages](workflows/ocr-pages) | Transcribes a PDF page by page with a vision-language model | vLLM batch |
 | [compare-ocr-models](workflows/compare-ocr-models) | Has several OCR models read the same pages and scores them against a benchmark | vLLM batch, one per model |
