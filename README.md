@@ -144,6 +144,7 @@ tools/check_workflows.py         the check CI runs on every workflow
 | Workflow | What it does | GPU steps |
 |----------|--------------|-----------|
 | [fold-proteins](workflows/fold-proteins) | Predicts a structure for every protein in a FASTA file and ranks them | ESMFold |
+| [measure-water-area](workflows/measure-water-area) | Measures a lake's water area month by month from satellite scenes | none |
 
 Each workflow's README lists its steps, says which part stays one script and
 why, and gives the licenses of its default model, data and the packages its
