@@ -135,6 +135,7 @@ tools/check_workflows.py         the check CI runs on every workflow
 | Workflow | What it does | GPU steps |
 |----------|--------------|-----------|
 | [render-animation](workflows/render-animation) | Renders a Blender animation in parallel chunks and encodes it into a video | Blender |
+| [package-video-for-streaming](workflows/package-video-for-streaming) | Encodes a video at several sizes as HLS and writes the master playlist | none |
 
 ### Science
 

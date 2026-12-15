@@ -1,0 +1,129 @@
+name: Package a video for adaptive streaming
+description: Cuts a video to length, encodes one rendition per height in parallel as HLS segments, and writes the master playlist a player picks from.
+compute_type: cpu-4
+
+inputs:
+  video_url:
+    description: URL or workspace path of the source video; anything FFmpeg reads.
+    default: https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov
+  seconds:
+    description: Seconds to take from the start of the source.
+    default: "120"
+  heights:
+    description: Rendition heights to try, as a JSON array of pixels. Those above the source's height are left out.
+    default: '["1080", "720", "480", "360"]'
+  segment_seconds:
+    description: Length of each segment. Keyframes are placed at half this, so every segment starts at one.
+    default: "4"
+  repository:
+    description: Swale repository in this run's project to push the package to, tagged latest. Leave empty to keep it on the workspace only.
+    default: ""
+  examples_ref:
+    description: Branch, tag or full commit SHA of swaleio/examples whose scripts run.
+    default: main
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch_scripts:
+        name: Fetch the example scripts
+        uses: swaleio/git-clone
+        args:
+          repository_url: https://github.com/swaleio/examples.git
+          revision: ${{inputs.examples_ref}}
+          dest: ${{env.WORKFLOW_STORAGE}}/examples
+
+      prepare:
+        name: Cut the source and choose the renditions
+        uses: swaleio/ffmpeg
+        args:
+          script: |
+            set -euo pipefail
+            mkdir -p "$WORKFLOW_STORAGE/source"
+            source="$WORKFLOW_STORAGE/source/source.mp4"
+            ffmpeg -hide_banner -loglevel error -y -i "${{inputs.video_url}}" -t ${{inputs.seconds}} \
+              -map 0:v:0 -map 0:a:0? -c copy "$source"
+            height=$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$source")
+            rate=$(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of csv=p=0 "$source")
+            echo "Source is ${height} pixels high at ${rate} frames a second"
+            # Only the heights the source can fill; upscaling invents no detail.
+            kept=$(echo '${{inputs.heights}}' | tr -d '[]" ' | tr ',' '\n' | awk -v h="$height" '$1 <= h' | paste -sd, -)
+            test -n "$kept" || { echo "No rendition fits a ${height}-pixel source" >&2; exit 1; }
+            echo "Renditions: $kept"
+            printf 'RENDITIONS=[%s]\n' "$(echo "$kept" | sed 's/[0-9]*/"&"/g')" >> "$WORKFLOW_ENV"
+
+      each_height:
+        name: Encode each rendition
+        start_on:
+          - prepare
+        for_each:
+          items: ${{env.RENDITIONS}}
+          block: encode_rendition
+
+      master:
+        name: Write the master playlist
+        uses: swaleio/python-3-13
+        start_on:
+          - fetch_scripts
+          - each_height
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            subprocess.run([sys.executable,
+                            f"{storage}/examples/workflows/package-video-for-streaming/master_playlist.py",
+                            "--package", f"{storage}/package",
+                            "--output", f"{storage}/package/master.m3u8"], check=True)
+
+      publish:
+        name: Push when asked
+        start_on:
+          - master
+        if:
+          condition: ${{inputs.repository}}
+          true: push
+
+  encode_rendition:
+    tasks:
+      encode:
+        name: Encode and segment
+        uses: swaleio/ffmpeg
+        args:
+          script: |
+            set -euo pipefail
+            height=${{tasks.each_height.for_each.item}}
+            source="$WORKFLOW_STORAGE/source/source.mp4"
+            out="$WORKFLOW_STORAGE/package/${height}p"
+            mkdir -p "$out"
+            rate=$(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of csv=p=0 "$source")
+            # A keyframe every half segment, so every segment starts at one and a
+            # player can change rendition at any segment boundary.
+            keyframes=$(awk -v r="$rate" 'BEGIN { split(r, p, "/"); printf "%d", (p[1] / p[2]) * ${{inputs.segment_seconds}} / 2 }')
+            bitrate=$(awk -v h="$height" 'BEGIN { printf "%d", h * h * 0.0075 }')
+            ffmpeg -hide_banner -loglevel error -y -i "$WORKFLOW_STORAGE/source/source.mp4" \
+              -vf "scale=-2:$height" \
+              -c:v libx264 -profile:v high -preset medium \
+              -b:v "${bitrate}k" -maxrate "$((bitrate * 12 / 10))k" -bufsize "$((bitrate * 2))k" \
+              -g "$keyframes" -keyint_min "$keyframes" -sc_threshold 0 \
+              -c:a aac -b:a 128k -ac 2 \
+              -f hls -hls_time ${{inputs.segment_seconds}} -hls_playlist_type vod \
+              -hls_segment_type fmp4 -hls_fmp4_init_filename "init.mp4" \
+              -hls_segment_filename "$out/segment_%03d.m4s" \
+              "$out/stream.m3u8"
+            ffprobe -v error -select_streams v:0 -show_entries stream=width,height,profile,level \
+              -of default=noprint_wrappers=1 "$out/stream.m3u8" > "$out/info.txt"
+            cat "$out/info.txt"
+
+  push:
+    tasks:
+      push_package:
+        name: Push the package to a Swale repository
+        uses: swaleio/swale-push
+        args:
+          target: ${{env.WORKFLOW_PROJECT_NAME}}/${{inputs.repository}}
+          source: ${{env.WORKFLOW_STORAGE}}/package
+          account: ${{env.WORKFLOW_ACCOUNT_NAME}}
+          token: ${{secrets.WORKFLOW_TOKEN}}
