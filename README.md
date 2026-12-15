@@ -79,6 +79,7 @@ tools/check_workflows.py         the check CI runs on every workflow
 | [semantic-deduplication](workflows/semantic-deduplication) | Drops rows that mean nearly the same | vLLM batch |
 | [entity-extraction](workflows/entity-extraction) | Extracts named entities of types you name with GLiNER | none |
 | [web-text-curation](workflows/web-text-curation) | Filters and deduplicates web text with datatrove | none |
+| [build-analytics-tables](workflows/build-analytics-tables) | Builds tested staging views and analytics tables with dbt on DuckDB | none |
 | [compare-embedding-models](workflows/compare-embedding-models) | Measures which embedding model retrieves best on a labeled set | TEI, one per model |
 
 ### Training and aligning language models
