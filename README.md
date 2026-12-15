@@ -132,6 +132,12 @@ tools/check_workflows.py         the check CI runs on every workflow
 |----------|--------------|-----------|
 | [render-animation](workflows/render-animation) | Renders a Blender animation in parallel chunks and encodes it into a video | Blender |
 
+### Science
+
+| Workflow | What it does | GPU steps |
+|----------|--------------|-----------|
+| [fold-proteins](workflows/fold-proteins) | Predicts a structure for every protein in a FASTA file and ranks them | ESMFold |
+
 Each workflow's README lists its steps, says which part stays one script and
 why, and gives the licenses of its default model, data and the packages its
 scripts install.
