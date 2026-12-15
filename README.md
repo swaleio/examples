@@ -120,6 +120,12 @@ tools/check_workflows.py         the check CI runs on every workflow
 | [object-detection](workflows/object-detection) | Fine-tunes an object detector and scores its mAP | training, detection |
 | [tabular-gradient-boosting](workflows/tabular-gradient-boosting) | Trains gradient-boosted trees on a table | none |
 
+### Generating images, video and audio
+
+| Workflow | What it does | GPU steps |
+|----------|--------------|-----------|
+| [generate-images](workflows/generate-images) | Generates several images per prompt and keeps the best by a judge's score | image generation, vLLM batch |
+
 Each workflow's README lists its steps, says which part stays one script and
 why, and gives the licenses of its default model, data and the packages its
 scripts install.
