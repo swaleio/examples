@@ -126,6 +126,12 @@ tools/check_workflows.py         the check CI runs on every workflow
 |----------|--------------|-----------|
 | [generate-images](workflows/generate-images) | Generates several images per prompt and keeps the best by a judge's score | image generation, vLLM batch |
 
+### Rendering and video
+
+| Workflow | What it does | GPU steps |
+|----------|--------------|-----------|
+| [render-animation](workflows/render-animation) | Renders a Blender animation in parallel chunks and encodes it into a video | Blender |
+
 Each workflow's README lists its steps, says which part stays one script and
 why, and gives the licenses of its default model, data and the packages its
 scripts install.

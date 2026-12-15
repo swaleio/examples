@@ -1,0 +1,111 @@
+name: Render an animation across GPU tasks and encode it
+description: Splits a Blender animation's frames into chunks, renders each chunk with Cycles on its own GPU at the same time, and encodes the frames into an MP4.
+compute_type: cpu-4
+
+inputs:
+  scene_url:
+    description: URL of the .blend file to render. It must hold everything it needs, with no external files, and animate without a simulation cache, so frames can render in any order.
+    default: https://download.blender.org/demo/eevee/mandelbrot_grow.blend
+  first_frame:
+    description: First frame to render.
+    default: "1"
+  last_frame:
+    description: Last frame to render.
+    default: "200"
+  chunks:
+    description: Number of frame chunks; one GPU task renders each chunk.
+    default: "4"
+  fps:
+    description: Frame rate of the encoded video.
+    default: "30"
+  repository:
+    description: Swale repository in this run's project to push the video to, tagged latest. Leave empty to keep it on the workspace only.
+    default: ""
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch_scene:
+        name: Fetch the scene
+        uses: swaleio/http-request
+        args:
+          url: ${{inputs.scene_url}}
+          response_path: ${{env.WORKFLOW_STORAGE}}/scene/scene.blend
+          expected_status: "200"
+
+      plan:
+        name: Split the frames into chunks
+        uses: swaleio/python-3-13
+        args:
+          script: |
+            import json, os
+
+            first, last, chunks = int("${{inputs.first_frame}}"), int("${{inputs.last_frame}}"), int("${{inputs.chunks}}")
+            if last < first or chunks < 1:
+                raise SystemExit(f"Nothing to render: frames {first}-{last} in {chunks} chunks")
+            size = -(-(last - first + 1) // chunks)
+            ranges = [f"{start}-{min(start + size - 1, last)}" for start in range(first, last + 1, size)]
+            print("Chunks:", ", ".join(ranges))
+            with open(os.environ["WORKFLOW_ENV"], "a") as env:
+                env.write(f"FRAME_CHUNKS={json.dumps(ranges)}\n")
+
+      render_chunks:
+        name: Render each chunk
+        start_on:
+          - fetch_scene
+          - plan
+        for_each:
+          items: ${{env.FRAME_CHUNKS}}
+          block: render_chunk
+
+      encode:
+        name: Encode the video
+        uses: swaleio/ffmpeg
+        start_on:
+          - render_chunks
+        args:
+          script: |
+            set -euo pipefail
+            frames="$WORKFLOW_STORAGE/frames"
+            mkdir -p "$WORKFLOW_STORAGE/video"
+            echo "Frames rendered: $(ls "$frames" | wc -l)"
+            ffmpeg -hide_banner -loglevel error -y -framerate ${{inputs.fps}} -start_number ${{inputs.first_frame}} \
+              -i "$frames/frame_%04d.png" -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -crf 18 -pix_fmt yuv420p \
+              "$WORKFLOW_STORAGE/video/animation.mp4"
+            ffprobe -hide_banner -loglevel error -show_entries stream=width,height,nb_frames:format=duration \
+              -of default=noprint_wrappers=1 "$WORKFLOW_STORAGE/video/animation.mp4"
+
+      publish:
+        name: Push when asked
+        start_on:
+          - encode
+        if:
+          condition: ${{inputs.repository}}
+          true: push
+
+  render_chunk:
+    tasks:
+      render:
+        name: Render frames
+        uses: swaleio/blender-render-5-2
+        compute_type: a100-1
+        args:
+          scene: ${{env.WORKFLOW_STORAGE}}/scene/scene.blend
+          output: ${{env.WORKFLOW_STORAGE}}/frames/frame_####
+          frames: ${{tasks.render_chunks.for_each.item}}
+          engine: CYCLES
+          device: OPTIX
+          format: PNG
+
+  push:
+    tasks:
+      push_video:
+        name: Push to a Swale repository
+        uses: swaleio/swale-push
+        args:
+          target: ${{env.WORKFLOW_PROJECT_NAME}}/${{inputs.repository}}
+          source: ${{env.WORKFLOW_STORAGE}}/video
+          account: ${{env.WORKFLOW_ACCOUNT_NAME}}
+          token: ${{secrets.WORKFLOW_TOKEN}}
