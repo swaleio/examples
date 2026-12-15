@@ -1,0 +1,8 @@
+# What the cell segmentation steps install into the python-3-13 task, with their
+# dependencies. The model runs on a CPU here, so this is the CPU build of PyTorch.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.14.1+cpu
+instanseg-torch==0.1.2
+scikit-image==0.26.0
+numpy==2.5.5
+pillow==13.0.0

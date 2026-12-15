@@ -1,0 +1,189 @@
+name: Find and measure cells in microscopy images
+description: Fetches a set of microscopy images, finds every nucleus in them with a segmentation model in parallel tasks, and measures each cell into one table.
+compute_type: cpu-4
+
+inputs:
+  model:
+    description: InstanSeg model that marks the cells. Its weights are fetched when the run starts.
+    default: fluorescence_nuclei_and_cells
+  images_url:
+    description: URL of a ZIP file of images.
+    default: https://data.broadinstitute.org/bbbc/BBBC039/images.zip
+  pattern:
+    description: Which files in the archive to read, as a glob.
+    default: "*.tif"
+  limit:
+    description: Images to read, in name order. Zero reads them all.
+    default: "40"
+  shards:
+    description: Segmentation shards, as a JSON array; one CPU task runs per element.
+    default: '["0", "1", "2", "3"]'
+  overlays_per_shard:
+    description: Images each shard draws the outlines on, to look at afterwards.
+    default: "2"
+  examples_ref:
+    description: Branch, tag or full commit SHA of swaleio/examples whose scripts run.
+    default: main
+  hub_repo:
+    description: Hugging Face dataset repo to upload the measurements to, as namespace/name. Leave empty to keep them on the workspace only.
+    default: ""
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch_scripts:
+        name: Fetch the example scripts
+        uses: swaleio/git-clone
+        args:
+          repository_url: https://github.com/swaleio/examples.git
+          revision: ${{inputs.examples_ref}}
+          dest: ${{env.WORKFLOW_STORAGE}}/examples
+
+      install:
+        name: Install the packages once
+        uses: swaleio/python-3-13
+        start_on:
+          - fetch_scripts
+        args:
+          script: |
+            import os, subprocess, sys
+
+            # Onto the workspace, which every task of the run mounts, so each shard
+            # imports the packages from there instead of installing its own copy.
+            storage = os.environ["WORKFLOW_STORAGE"]
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", f"{storage}/packages",
+                            "-r", f"{storage}/examples/requirements/cpu-cells.txt"], check=True)
+
+      fetch_model:
+        name: Fetch the model once
+        uses: swaleio/python-3-13
+        start_on:
+          - install
+        args:
+          script: |
+            import os, subprocess, sys
+
+            # The model is fetched into the workspace, so the shards share one copy
+            # instead of each fetching its own.
+            storage = os.environ["WORKFLOW_STORAGE"]
+            environment = {**os.environ, "PYTHONPATH": f"{storage}/packages",
+                           "INSTANSEG_BIOIMAGEIO_PATH": f"{storage}/models"}
+            subprocess.run([sys.executable, "-c",
+                            "from instanseg import InstanSeg; InstanSeg('${{inputs.model}}', verbosity=1)"],
+                           env=environment, check=True)
+
+      fetch_images:
+        name: Fetch the images
+        uses: swaleio/http-request
+        args:
+          url: ${{inputs.images_url}}
+          response_path: ${{env.WORKFLOW_STORAGE}}/images.zip
+          expected_status: "200"
+
+      unpack:
+        name: Unpack the images
+        uses: swaleio/python-3-13
+        start_on:
+          - fetch_images
+        args:
+          script: |
+            import fnmatch, os, zipfile
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            limit = int("${{inputs.limit}}")
+            with zipfile.ZipFile(f"{storage}/images.zip") as archive:
+                # Archives made on macOS carry a second copy of every file under
+                # __MACOSX; those are resource forks, not images.
+                names = sorted(name for name in archive.namelist()
+                               if fnmatch.fnmatch(os.path.basename(name), "${{inputs.pattern}}")
+                               and not name.startswith("__MACOSX/")
+                               and not os.path.basename(name).startswith("._"))
+                if not names:
+                    raise SystemExit("No file in the archive matches ${{inputs.pattern}}")
+                wanted = names[:limit] if limit else names
+                os.makedirs(f"{storage}/images", exist_ok=True)
+                for name in wanted:
+                    with archive.open(name) as source:
+                        with open(f"{storage}/images/{os.path.basename(name)}", "wb") as target:
+                            target.write(source.read())
+            print(f"{len(wanted)} of {len(names)} images unpacked")
+
+      each_shard:
+        name: Segment each shard
+        start_on:
+          - fetch_model
+          - unpack
+        for_each:
+          items: ${{inputs.shards}}
+          block: segment_shard
+
+      summarize:
+        name: Summarize the cells
+        uses: swaleio/duckdb
+        start_on:
+          - each_shard
+        args:
+          sql: |
+            CREATE TABLE cells AS
+              SELECT * FROM read_json('${{env.WORKFLOW_STORAGE}}/cells/*.jsonl',
+                                      columns = {'image': 'VARCHAR', 'cell': 'BIGINT', 'area_pixels': 'DOUBLE',
+                                                 'row': 'DOUBLE', 'column': 'DOUBLE', 'mean_brightness': 'DOUBLE',
+                                                 'roundness': 'DOUBLE', 'solidity': 'DOUBLE'});
+            COPY (SELECT * FROM cells ORDER BY image, cell) TO '${{env.WORKFLOW_STORAGE}}/cells.parquet' (FORMAT parquet);
+            SELECT count(DISTINCT image) AS images, count(*) AS cells,
+                   round(avg(cells_per_image), 1) AS mean_cells_per_image
+              FROM cells, (SELECT avg(n) AS cells_per_image FROM (SELECT count(*) AS n FROM cells GROUP BY image));
+            SELECT round(median(area_pixels), 1) AS median_area_pixels,
+                   round(quantile_cont(area_pixels, 0.1), 1) AS small_area,
+                   round(quantile_cont(area_pixels, 0.9), 1) AS large_area,
+                   round(median(roundness), 3) AS median_roundness,
+                   round(median(solidity), 3) AS median_solidity
+              FROM cells;
+            SELECT image, count(*) AS cells, round(median(area_pixels), 1) AS median_area,
+                   round(median(mean_brightness), 1) AS median_brightness
+              FROM cells GROUP BY image ORDER BY cells DESC LIMIT 5;
+
+      publish:
+        name: Upload when asked
+        start_on:
+          - summarize
+        if:
+          condition: ${{inputs.hub_repo}}
+          true: upload
+
+  segment_shard:
+    tasks:
+      segment:
+        name: Segment the images
+        uses: swaleio/python-3-13
+        args:
+          script: |
+            import json, os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            shards = len(json.loads("""${{inputs.shards}}"""))
+            os.makedirs(f"{storage}/cells", exist_ok=True)
+            environment = {**os.environ, "PYTHONPATH": f"{storage}/packages",
+                           "INSTANSEG_BIOIMAGEIO_PATH": f"{storage}/models"}
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/segment-cells/segment_cells.py",
+                            "--model", "${{inputs.model}}", "--images", f"{storage}/images",
+                            "--pattern", "${{inputs.pattern}}",
+                            "--shard", "${{tasks.each_shard.for_each.index}}", "--shards", str(shards),
+                            "--overlays", "${{inputs.overlays_per_shard}}",
+                            "--overlay-dir", f"{storage}/overlays",
+                            "--output", f"{storage}/cells/${{tasks.each_shard.for_each.index}}.jsonl"],
+                           env=environment, check=True)
+
+  upload:
+    tasks:
+      upload_cells:
+        name: Upload to the Hugging Face Hub
+        uses: swaleio/hf-upload
+        args:
+          repo: ${{inputs.hub_repo}}
+          repo_type: dataset
+          source: ${{env.WORKFLOW_STORAGE}}/cells.parquet
+          path_in_repo: data/train.parquet
+          token: ${{secrets.hf_token}}
