@@ -119,6 +119,7 @@ tools/check_workflows.py         the check CI runs on every workflow
 | [image-regression](workflows/image-regression) | Fine-tunes a vision transformer to predict a number per image | training, prediction |
 | [object-detection](workflows/object-detection) | Fine-tunes an object detector and scores its mAP | training, detection |
 | [tabular-gradient-boosting](workflows/tabular-gradient-boosting) | Trains gradient-boosted trees on a table | none |
+| [keep-the-best-model](workflows/keep-the-best-model) | Trains candidates and replaces the model saved in a repository only when one wins | none |
 
 ### Generating images, video and audio
 
