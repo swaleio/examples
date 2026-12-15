@@ -127,6 +127,7 @@ tools/check_workflows.py         the check CI runs on every workflow
 | Workflow | What it does | GPU steps |
 |----------|--------------|-----------|
 | [generate-images](workflows/generate-images) | Generates several images per prompt and keeps the best by a judge's score | image generation, vLLM batch |
+| [generate-video-clips](workflows/generate-video-clips) | Generates a clip per prompt and joins them into one video | video generation |
 
 ### Rendering and video
 
