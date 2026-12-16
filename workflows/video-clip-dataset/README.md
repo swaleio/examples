@@ -42,7 +42,7 @@ clips can also be searched as plain text.
 | `scene_threshold` | `0.3` | How much a frame must differ to start a new clip, from 0 to 1. |
 | `min_seconds` | `1.5` | Shortest clip to keep. |
 | `describer` | `Qwen/Qwen3-VL-2B-Instruct` | Vision-language model that titles and describes the clips. |
-| `embedder` | `google/siglip-base-patch16-224` | Model that embeds pictures and sentences together. |
+| `embedder` | `google/siglip2-base-patch16-224` | Model that embeds pictures and sentences together. |
 | `queries` | three sentences about the trailer | Sentences to search with, as a JSON array. |
 | `examples_ref` | `main` | Branch, tag or full commit SHA of this repository whose scripts run. |
 | `hub_repo` | empty | Hugging Face dataset repo to upload the dataset to, as `data/train.parquet`. |
@@ -59,5 +59,5 @@ in the last step's log.
 ## Licenses of the defaults
 
 - Describer: [Qwen/Qwen3-VL-2B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct), Apache-2.0.
-- Embedder: [google/siglip-base-patch16-224](https://huggingface.co/google/siglip-base-patch16-224), Apache-2.0.
+- Embedder: [google/siglip2-base-patch16-224](https://huggingface.co/google/siglip2-base-patch16-224), Apache-2.0.
 - Video: the [Sintel](https://durian.blender.org) trailer, © Blender Foundation, CC BY 3.0.

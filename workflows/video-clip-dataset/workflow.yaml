@@ -20,7 +20,7 @@ inputs:
     default: Qwen/Qwen3-VL-2B-Instruct
   embedder:
     description: Hugging Face repo id of the model that embeds pictures and sentences together.
-    default: google/siglip-base-patch16-224
+    default: google/siglip2-base-patch16-224
   queries:
     description: Sentences to search the clips with, as a JSON array.
     default: '["a dragon in flight", "a person fighting with a staff", "a quiet shot of a landscape"]'

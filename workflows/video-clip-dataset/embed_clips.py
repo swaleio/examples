@@ -36,7 +36,7 @@ def main():
             batch = paths[start:start + args.batch_size]
             pictures = processor(images=[Image.open(path).convert("RGB") for path in batch],
                                  return_tensors="pt").to("cuda")
-            vectors = model.get_image_features(**pictures)
+            vectors = model.get_image_features(**pictures).pooler_output
             vectors = vectors / vectors.norm(dim=-1, keepdim=True)
             for path, vector in zip(batch, vectors.cpu().tolist()):
                 output.write(json.dumps({"kind": "clip", "name": os.path.basename(path).rsplit(".", 1)[0],
@@ -44,9 +44,10 @@ def main():
             print(f"{min(start + args.batch_size, len(paths))} of {len(paths)} clips", flush=True)
 
         if args.queries:
-            sentences = processor(text=args.queries, padding="max_length", truncation=True,
+            # The model was trained on sentences padded to 64 tokens.
+            sentences = processor(text=args.queries, padding="max_length", max_length=64, truncation=True,
                                   return_tensors="pt").to("cuda")
-            vectors = model.get_text_features(**sentences)
+            vectors = model.get_text_features(**sentences).pooler_output
             vectors = vectors / vectors.norm(dim=-1, keepdim=True)
             for query, vector in zip(args.queries, vectors.cpu().tolist()):
                 output.write(json.dumps({"kind": "query", "name": query, "embedding": vector}) + "\n")
