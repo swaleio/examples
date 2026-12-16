@@ -39,11 +39,14 @@ def main():
     with open(args.output, "w") as output, torch.no_grad():
         for protein in mine:
             folded = model.infer(protein["sequence"])
+            # The model scores its own confidence per residue and per atom, from 0 to 1.
+            # A structure file carries that score from 0 to 100 in its B-factor column,
+            # which is the scale viewers color by, so it is scaled before being written.
+            folded["plddt"] = folded.plddt * 100
             with open(os.path.join(args.structures, f"{protein['id']}.pdb"), "w") as structure:
                 structure.write(model.output_to_pdb(folded)[0])
-            # pLDDT is per residue and per atom, 0 to 1; column 1 is the alpha carbon,
-            # the atom every residue has. PDB viewers show the same score from 0 to 100.
-            confidence = float(folded.plddt[0, :, 1].mean()) * 100
+            # Column 1 is the alpha carbon, the atom every residue has.
+            confidence = float(folded.plddt[0, :, 1].mean())
             output.write(json.dumps({"id": protein["id"], "name": protein["name"],
                                      "length": len(protein["sequence"]),
                                      "plddt": round(confidence, 2),
