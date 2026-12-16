@@ -8,13 +8,13 @@ inputs:
     default: '["BAAI/bge-small-en-v1.5", "thenlper/gte-small"]'
   corpus:
     description: Parquet file or glob of the documents, as a DuckDB path, with an id column and the text to search.
-    default: hf://datasets/BeIR/scifact@~parquet/corpus/corpus/0000.parquet
+    default: hf://datasets/BeIR/scifact@refs%2Fconvert%2Fparquet/corpus/corpus/0000.parquet
   queries:
     description: Parquet file or glob of the queries, as a DuckDB path.
-    default: hf://datasets/BeIR/scifact@~parquet/queries/queries/0000.parquet
+    default: hf://datasets/BeIR/scifact@refs%2Fconvert%2Fparquet/queries/queries/0000.parquet
   labels:
     description: Parquet file or glob of the relevance labels, as a DuckDB path, with query-id, corpus-id and score columns.
-    default: hf://datasets/BeIR/scifact-qrels@~parquet/default/test/0000.parquet
+    default: hf://datasets/BeIR/scifact-qrels@refs%2Fconvert%2Fparquet/default/test/0000.parquet
   top_k:
     description: Number of results each metric looks at.
     default: "10"

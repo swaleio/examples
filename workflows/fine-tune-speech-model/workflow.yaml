@@ -8,10 +8,10 @@ inputs:
     default: openai/whisper-small
   dataset:
     description: Parquet file or glob of the training clips, as a DuckDB path, with an audio column and its text.
-    default: hf://datasets/google/fleurs@~parquet/nl_nl/train/0000.parquet
+    default: hf://datasets/google/fleurs@refs%2Fconvert%2Fparquet/nl_nl/train/0000.parquet
   eval_dataset:
     description: Parquet file or glob of the held-out clips, which the model never trains on.
-    default: hf://datasets/google/fleurs@~parquet/nl_nl/test/0000.parquet
+    default: hf://datasets/google/fleurs@refs%2Fconvert%2Fparquet/nl_nl/test/0000.parquet
   language:
     description: Language of the clips, as the model names it.
     default: dutch

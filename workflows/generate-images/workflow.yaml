@@ -23,7 +23,7 @@ inputs:
     default: Qwen/Qwen3-VL-8B-Instruct
   prompts:
     description: Parquet file or glob holding the prompts, as a DuckDB path.
-    default: hf://datasets/nateraw/parti-prompts@~parquet/default/train/0000.parquet
+    default: hf://datasets/nateraw/parti-prompts@refs%2Fconvert%2Fparquet/default/train/0000.parquet
   prompt_column:
     description: Column holding each prompt.
     default: Prompt
