@@ -25,7 +25,9 @@ another model.
 
 **Every model reads the same images.** The pages are rendered once, before any
 model runs, so the comparison cannot turn on one model having been given a
-sharper picture. Only the pages the chosen checks refer to are rendered.
+sharper picture. Only the pages the chosen checks refer to are rendered, and
+when `pages` limits them, whole PDFs are taken until there are that many and
+only their checks are scored.
 
 **Each model's files are numbered** by its place in the list: its weights in
 `models/<n>`, its requests and its readings beside them, so models that run at
@@ -44,7 +46,7 @@ the `swaleio/vllm-batch` task's `flags` input.
 | `benchmark` | `allenai/olmOCR-bench` | Dataset holding the pages and the checks. |
 | `tests` | `["old_scans.jsonl"]` | Which check files to score against. |
 | `benchmark_files` | that file and its pages | Files of the dataset to download, as comma-separated globs. |
-| `pages` | `40` | Pages to read; zero reads every page the checks refer to. |
+| `pages` | `40` | Pages to read, taking whole PDFs; zero reads every page the checks refer to. |
 | `dpi` | `150` | Resolution the pages are rendered at. |
 | `instruction` | a line asking for the page as Markdown | What each model is asked to do with a page. |
 | `max_tokens` | `2048` | Longest reading of one page. |
@@ -54,10 +56,10 @@ The downloads read the secret `hf_token`.
 
 ## Output
 
-Every model's reading of every page as Markdown, under the benchmark's own
-directory on the workspace, one folder per model. The scorer's table, with each
-model's overall score, its score per kind of check and a confidence interval,
-is in the last step's log.
+Every model's reading of every page as Markdown, in the `scoring` directory on
+the workspace beside the checks it was scored against, one folder per model.
+The scorer's table, with each model's overall score, its score per kind of
+check and a confidence interval, is in the last step's log.
 
 ## Licenses of the defaults
 

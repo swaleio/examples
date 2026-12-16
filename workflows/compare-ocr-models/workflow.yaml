@@ -16,7 +16,7 @@ inputs:
     description: Files of the dataset to download, as comma-separated glob patterns.
     default: bench_data/old_scans.jsonl,bench_data/pdfs/old_scans/*
   pages:
-    description: Pages to read; zero reads every page the checks refer to.
+    description: Pages to read, taking whole PDFs; zero reads every page the checks refer to.
     default: "40"
   dpi:
     description: Resolution the pages are rendered at.
@@ -73,7 +73,8 @@ blocks:
             subprocess.run([sys.executable, f"{examples}/workflows/compare-ocr-models/render_pages.py",
                             "--bench", f"{storage}/benchmark/bench_data", "--tests", *tests,
                             "--dpi", "${{inputs.dpi}}", "--limit-pages", "${{inputs.pages}}",
-                            "--images", f"{storage}/images", "--output", f"{storage}/pages.jsonl"],
+                            "--images", f"{storage}/images", "--output", f"{storage}/pages.jsonl",
+                            "--scoring", f"{storage}/scoring"],
                            env={**os.environ, "PYTHONPATH": f"{scratch}/deps"}, check=True)
 
       each_model:
@@ -97,9 +98,8 @@ blocks:
             scratch = os.environ["WORKFLOW_TASK_STORAGE"]
             subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", f"{scratch}/deps",
                             "-r", f"{storage}/examples/requirements/cpu-ocr-bench.txt"], check=True)
-            # The scorer reads every model's folder under the benchmark's own directory.
-            subprocess.run([sys.executable, "-m", "olmocr.bench.benchmark",
-                            "--dir", f"{storage}/benchmark/bench_data"],
+            # The scorer reads the chosen checks, their PDFs and every model's folder from one directory.
+            subprocess.run([sys.executable, "-m", "olmocr.bench.benchmark", "--dir", f"{storage}/scoring"],
                            env={**os.environ, "PYTHONPATH": f"{scratch}/deps"}, check=True)
 
   read_with_model:
@@ -158,4 +158,4 @@ blocks:
             subprocess.run([sys.executable, f"{storage}/examples/workflows/compare-ocr-models/write_markdown.py",
                             "--pages", f"{storage}/pages.jsonl",
                             "--readings", f"{storage}/readings-${{tasks.each_model.for_each.index}}.jsonl",
-                            "--output", f"{storage}/benchmark/bench_data/{name}"], check=True)
+                            "--output", f"{storage}/scoring/{name}"], check=True)
