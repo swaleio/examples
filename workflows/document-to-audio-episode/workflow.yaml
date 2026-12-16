@@ -1,0 +1,205 @@
+name: Turn a document into a two-voice audio episode
+description: Converts a document to Markdown, has a chat model write it as a two-host conversation, voices the parts on separate GPUs, and joins them into one audio file.
+compute_type: cpu-4
+
+inputs:
+  document_url:
+    description: URL of the document to turn into an episode. Anything Docling converts, such as a PDF.
+    default: https://arxiv.org/pdf/2310.11511
+  writer:
+    description: Hugging Face repo id of the chat model that writes the script.
+    default: Qwen/Qwen3-8B
+  voice_model:
+    description: Hugging Face repo id of the dialogue model that speaks the script.
+    default: nari-labs/Dia-1.6B-0626
+  voice_files:
+    description: Files of the dialogue model to download, as comma-separated glob patterns. The default leaves out the copies of the weights in other formats.
+    default: "*.json,*.safetensors"
+  max_characters:
+    description: Characters of the document the writer reads.
+    default: "12000"
+  turns:
+    description: How many turns the script should have, counting each host's line as one.
+    default: "12"
+  turns_per_part:
+    description: Turns voiced together. A part has to fit the audio the dialogue model can generate at once.
+    default: "2"
+  audio_tokens:
+    description: Longest audio to generate per part, in tokens. About 256 tokens is a second, and the model stops at 3072.
+    default: "2048"
+  seed:
+    description: Seed of the first part; each later part adds its position to it.
+    default: "0"
+  examples_ref:
+    description: Branch, tag or full commit SHA of swaleio/examples whose scripts run.
+    default: main
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch_scripts:
+        name: Fetch the example scripts
+        uses: swaleio/git-clone
+        args:
+          repository_url: https://github.com/swaleio/examples.git
+          revision: ${{inputs.examples_ref}}
+          dest: ${{env.WORKFLOW_STORAGE}}/examples
+
+      fetch_writer:
+        name: Fetch the writer
+        uses: swaleio/hf-download
+        args:
+          repo: ${{inputs.writer}}
+          dest: ${{env.WORKFLOW_STORAGE}}/writer
+          token: ${{secrets.hf_token}}
+
+      fetch_voice:
+        name: Fetch the dialogue model
+        uses: swaleio/hf-download
+        args:
+          repo: ${{inputs.voice_model}}
+          include: ${{inputs.voice_files}}
+          dest: ${{env.WORKFLOW_STORAGE}}/voice
+          token: ${{secrets.hf_token}}
+
+      fetch_document:
+        name: Fetch the document
+        uses: swaleio/http-request
+        args:
+          url: ${{inputs.document_url}}
+          response_path: ${{env.WORKFLOW_STORAGE}}/document/document.pdf
+          expected_status: "200"
+
+      convert:
+        name: Convert the document to Markdown
+        uses: swaleio/docling
+        start_on:
+          - fetch_document
+        args:
+          source: ${{env.WORKFLOW_STORAGE}}/document/document.pdf
+          output_dir: ${{env.WORKFLOW_STORAGE}}/markdown
+          image_export_mode: placeholder
+
+      write_request:
+        name: Write the request for the script
+        uses: swaleio/duckdb
+        start_on:
+          - convert
+        args:
+          sql: |
+            COPY (
+              SELECT 'script' AS custom_id, 'POST' AS method, '/v1/chat/completions' AS url,
+                     {'model': '${{env.WORKFLOW_STORAGE}}/writer',
+                      'messages': [{'role': 'user', 'content':
+                        'Write a ${{inputs.turns}}-turn conversation between two hosts about the document below. '
+                        || 'They take turns, host A first, and explain it to a listener who has not read it: what it is about, '
+                        || 'what is new in it, and what it leaves open. Each turn is one or two spoken sentences, with no '
+                        || 'stage directions, no names and no markup. Document:' || chr(10) || chr(10)
+                        || left((SELECT content FROM read_text('${{env.WORKFLOW_STORAGE}}/markdown/document.md')), ${{inputs.max_characters}})}],
+                      'max_tokens': 4096, 'temperature': 0.7,
+                      'chat_template_kwargs': {'enable_thinking': false},
+                      'structured_outputs': {'json': {
+                        'type': 'object',
+                        'properties': {'turns': {
+                          'type': 'array', 'minItems': 2, 'maxItems': 40,
+                          'items': {'type': 'object',
+                                    'properties': {'speaker': {'type': 'string', 'enum': ['A', 'B']},
+                                                   'text': {'type': 'string'}},
+                                    'required': ['speaker', 'text']}}},
+                        'required': ['turns']}}} AS body
+            ) TO '${{env.WORKFLOW_STORAGE}}/requests.jsonl' (FORMAT json);
+            SELECT length(content) AS document_characters
+              FROM read_text('${{env.WORKFLOW_STORAGE}}/markdown/document.md');
+
+      write_script:
+        name: Write the script
+        uses: swaleio/vllm-batch
+        compute_type: a100-1
+        start_on:
+          - fetch_writer
+          - write_request
+        args:
+          model: ${{env.WORKFLOW_STORAGE}}/writer
+          input_file: ${{env.WORKFLOW_STORAGE}}/requests.jsonl
+          output_file: ${{env.WORKFLOW_STORAGE}}/script.jsonl
+
+      split_script:
+        name: Split the script into parts
+        uses: swaleio/python-3-13
+        start_on:
+          - write_script
+        args:
+          script: |
+            import json, os
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            per_part = int("${{inputs.turns_per_part}}")
+
+            with open(f"{storage}/script.jsonl") as file:
+                answer = json.loads(file.readline())["response"]["body"]["choices"][0]["message"]["content"]
+            turns = json.loads(answer)["turns"]
+            if not turns:
+                raise SystemExit("The writer returned no turns")
+
+            # The dialogue model marks the two voices as [S1] and [S2].
+            lines = [f"[S{1 if turn['speaker'] == 'A' else 2}] {' '.join(turn['text'].split())}" for turn in turns]
+            os.makedirs(f"{storage}/parts", exist_ok=True)
+            parts = [lines[start:start + per_part] for start in range(0, len(lines), per_part)]
+            for number, part in enumerate(parts):
+                with open(f"{storage}/parts/{number:03d}.txt", "w") as file:
+                    file.write(" ".join(part))
+            print(f"{len(turns)} turns in {len(parts)} parts")
+            print("\n".join(lines))
+            with open(os.environ["WORKFLOW_ENV"], "a") as exports:
+                exports.write(f"PARTS={json.dumps([str(number) for number in range(len(parts))])}\n")
+
+      each_part:
+        name: Voice each part
+        start_on:
+          - fetch_scripts
+          - fetch_voice
+          - split_script
+        for_each:
+          items: ${{env.PARTS}}
+          block: voice_part
+
+      join:
+        name: Join the parts into one episode
+        uses: swaleio/ffmpeg
+        start_on:
+          - each_part
+        args:
+          script: |
+            set -euo pipefail
+            cd "$WORKFLOW_STORAGE/audio"
+            mkdir -p "$WORKFLOW_STORAGE/episode"
+            # The part names are numbered and zero-padded, so sorting them is the script's order.
+            printf "file '%s'\n" $(ls part-*.wav | sort) > concat.txt
+            cat concat.txt
+            ffmpeg -hide_banner -loglevel error -y -f concat -safe 0 -i concat.txt \
+              -c:a libmp3lame -q:a 2 "$WORKFLOW_STORAGE/episode/episode.mp3"
+            ffprobe -hide_banner -loglevel error -show_entries stream=codec_name,sample_rate:format=duration \
+              -of default=noprint_wrappers=1 "$WORKFLOW_STORAGE/episode/episode.mp3"
+
+  voice_part:
+    tasks:
+      speak:
+        name: Voice the lines
+        uses: swaleio/transformers
+        compute_type: a100-1
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            part = int("${{tasks.each_part.for_each.item}}")
+            os.makedirs(f"{storage}/audio", exist_ok=True)
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/document-to-audio-episode/speak.py",
+                            "--model", f"{storage}/voice",
+                            "--script", f"{storage}/parts/{part:03d}.txt",
+                            "--audio-tokens", "${{inputs.audio_tokens}}",
+                            "--seed", str(int("${{inputs.seed}}") + part),
+                            "--output", f"{storage}/audio/part-{part:03d}.wav"],
+                           check=True)

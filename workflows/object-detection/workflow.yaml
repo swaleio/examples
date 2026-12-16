@@ -8,10 +8,10 @@ inputs:
     default: PekingU/rtdetr_v2_r18vd
   train_data:
     description: Parquet file or glob of training images, with image_id, image and objects (bbox, category) columns, as a DuckDB path.
-    default: hf://datasets/keremberke/construction-safety-object-detection@~parquet/full/train/*.parquet
+    default: hf://datasets/keremberke/construction-safety-object-detection@refs%2Fconvert%2Fparquet/full/train/*.parquet
   eval_data:
     description: Parquet file or glob of evaluation images, as a DuckDB path.
-    default: hf://datasets/keremberke/construction-safety-object-detection@~parquet/full/validation/*.parquet
+    default: hf://datasets/keremberke/construction-safety-object-detection@refs%2Fconvert%2Fparquet/full/validation/*.parquet
   categories:
     description: Category names, separated by commas, in category-number order.
     default: barricade,dumpster,excavators,gloves,hardhat,mask,no-hardhat,no-mask,no-safety vest,person,safety net,safety shoes,safety vest,dump truck,mini-van,truck,wheel loader

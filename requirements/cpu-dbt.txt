@@ -1,0 +1,2 @@
+# What the dbt step installs into the python-3-13 task, with its dependencies.
+dbt-duckdb==1.11.1

@@ -1,0 +1,99 @@
+name: Build analytics tables with dbt on DuckDB
+description: Builds staging views and analytics tables from raw CSV files with dbt on DuckDB, runs the project's tests in the same step, and reports what came out.
+compute_type: cpu-4
+
+inputs:
+  raw_url:
+    description: Where the raw CSV files are, without a trailing slash. The project reads raw_customers.csv, raw_orders.csv and raw_payments.csv from there.
+    default: https://raw.githubusercontent.com/dbt-labs/jaffle_shop_duckdb/20cc904370818ceab08cf19f8fd196e9e81def88/seeds
+  select:
+    description: Which models to build, in dbt's own selector syntax. Empty builds them all.
+    default: ""
+  examples_ref:
+    description: Branch, tag or full commit SHA of swaleio/examples whose scripts run.
+    default: main
+  hub_repo:
+    description: Hugging Face dataset repo to upload the tables to, as namespace/name. Leave empty to keep them on the workspace only.
+    default: ""
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch_scripts:
+        name: Fetch the example scripts
+        uses: swaleio/git-clone
+        args:
+          repository_url: https://github.com/swaleio/examples.git
+          revision: ${{inputs.examples_ref}}
+          dest: ${{env.WORKFLOW_STORAGE}}/examples
+
+      build:
+        name: Build the models and run the tests
+        uses: swaleio/python-3-13
+        start_on:
+          - fetch_scripts
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            scratch = os.environ["WORKFLOW_TASK_STORAGE"]
+            project = f"{storage}/examples/workflows/build-analytics-tables/project"
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", f"{scratch}/deps",
+                            "-r", f"{storage}/examples/requirements/cpu-dbt.txt"], check=True)
+
+            # dbt reads the CSV locations from the environment, and writes its own
+            # artifacts to this task's scratch rather than into the cloned project.
+            environment = {**os.environ,
+                           "PYTHONPATH": f"{scratch}/deps",
+                           "PATH": f"{scratch}/deps/bin:" + os.environ["PATH"],
+                           "ANALYTICS_RAW": "${{inputs.raw_url}}"}
+            command = ["dbt", "build", "--project-dir", project, "--profiles-dir", project,
+                       "--target-path", f"{scratch}/dbt-target", "--log-path", f"{scratch}/dbt-logs"]
+            if "${{inputs.select}}".strip():
+                command += ["--select", "${{inputs.select}}"]
+            subprocess.run(command, env=environment, check=True)
+
+      report:
+        name: Report what was built
+        uses: swaleio/duckdb
+        start_on:
+          - build
+        args:
+          database: ${{env.WORKFLOW_STORAGE}}/analytics.duckdb
+          sql: |
+            SELECT table_name, estimated_size AS rows FROM duckdb_tables() ORDER BY table_name;
+            SELECT status, count(*) AS orders, round(sum(amount), 2) AS amount
+              FROM orders GROUP BY status ORDER BY orders DESC;
+            SELECT customer_id, first_name, last_name, orders, lifetime_value
+              FROM customers ORDER BY lifetime_value DESC, customer_id LIMIT 5;
+            SELECT count(*) AS customers,
+                   sum((orders > 0)::INT) AS customers_who_ordered,
+                   round(avg(lifetime_value), 2) AS mean_lifetime_value
+              FROM customers;
+            COPY (SELECT * FROM customers ORDER BY customer_id)
+              TO '${{env.WORKFLOW_STORAGE}}/customers.parquet' (FORMAT parquet);
+            COPY (SELECT * FROM orders ORDER BY order_id)
+              TO '${{env.WORKFLOW_STORAGE}}/orders.parquet' (FORMAT parquet);
+
+      publish:
+        name: Upload when asked
+        start_on:
+          - report
+        if:
+          condition: ${{inputs.hub_repo}}
+          true: upload
+
+  upload:
+    tasks:
+      upload_tables:
+        name: Upload to the Hugging Face Hub
+        uses: swaleio/hf-upload
+        args:
+          repo: ${{inputs.hub_repo}}
+          repo_type: dataset
+          source: ${{env.WORKFLOW_STORAGE}}/customers.parquet
+          path_in_repo: data/train.parquet
+          token: ${{secrets.hf_token}}

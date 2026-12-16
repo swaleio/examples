@@ -1,0 +1,181 @@
+name: Forecast page views and score the forecast
+description: Takes the most-read Wikipedia articles of a month, forecasts each one's daily views with a time-series model, and scores it against a plain seasonal rule.
+compute_type: cpu-4
+
+inputs:
+  model:
+    description: Hugging Face repo id of the time-series model.
+    default: amazon/chronos-2
+  project:
+    description: Wikimedia project the views are read from.
+    default: en.wikipedia
+  month:
+    description: Month whose most-read articles are taken, as YYYY/MM.
+    default: 2026/11
+  articles:
+    description: How many of that month's most-read articles to forecast.
+    default: "50"
+  history_days:
+    description: Days of history fetched per article.
+    default: "400"
+  horizon:
+    description: Days held back for scoring, and days forecast beyond the history.
+    default: "28"
+  season:
+    description: Season the plain rule repeats, in days. Seven makes every day the same weekday before it.
+    default: "7"
+  shards:
+    description: Forecasting shards, as a JSON array; one CPU task runs per element.
+    default: '["0", "1", "2", "3"]'
+  user_agent:
+    description: What the fetches call themselves. Wikimedia asks scripts to say who they are and how to be reached.
+    default: swaleio-examples/1.0 (https://github.com/swaleio/examples)
+  examples_ref:
+    description: Branch, tag or full commit SHA of swaleio/examples whose scripts run.
+    default: main
+  hub_repo:
+    description: Hugging Face dataset repo to upload the scores to, as namespace/name. Leave empty to keep them on the workspace only.
+    default: ""
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch_scripts:
+        name: Fetch the example scripts
+        uses: swaleio/git-clone
+        args:
+          repository_url: https://github.com/swaleio/examples.git
+          revision: ${{inputs.examples_ref}}
+          dest: ${{env.WORKFLOW_STORAGE}}/examples
+
+      install:
+        name: Install the packages once
+        uses: swaleio/python-3-13
+        start_on:
+          - fetch_scripts
+        args:
+          script: |
+            import os, subprocess, sys
+
+            # Onto the workspace, which every task of the run mounts, so each shard
+            # imports the packages from there instead of installing its own copy.
+            storage = os.environ["WORKFLOW_STORAGE"]
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", f"{storage}/packages",
+                            "-r", f"{storage}/examples/requirements/cpu-forecast.txt"], check=True)
+
+      fetch_model:
+        name: Fetch the model
+        uses: swaleio/hf-download
+        args:
+          repo: ${{inputs.model}}
+          dest: ${{env.WORKFLOW_STORAGE}}/model
+          token: ${{secrets.hf_token}}
+
+      pick_articles:
+        name: Pick the month's most-read articles
+        uses: swaleio/python-3-13
+        args:
+          script: |
+            import json, os, urllib.request
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            url = ("https://wikimedia.org/api/rest_v1/metrics/pageviews/top"
+                   "/${{inputs.project}}/all-access/${{inputs.month}}/all-days")
+            request = urllib.request.Request(url, headers={"User-Agent": """${{inputs.user_agent}}""",
+                                                           "Accept": "application/json"})
+            with urllib.request.urlopen(request, timeout=120) as response:
+                ranked = json.load(response)["items"][0]["articles"]
+
+            # Everything outside the encyclopedia itself: the home page, search, and the
+            # namespaces whose titles carry a prefix.
+            skipped = ("Main_Page", "Special:", "Wikipedia:", "Portal:", "Help:", "File:",
+                       "Category:", "Template:", "Talk:", "User:", "Draft:")
+            wanted = int("${{inputs.articles}}")
+            kept = [row for row in ranked if not row["article"].startswith(skipped)][:wanted]
+            if len(kept) < wanted:
+                raise SystemExit(f"Only {len(kept)} articles in the list, {wanted} asked for")
+
+            with open(f"{storage}/articles.jsonl", "w") as file:
+                for row in kept:
+                    file.write(json.dumps({"article": row["article"], "views_that_month": row["views"]}) + "\n")
+            print(f"{len(kept)} articles, from {kept[0]['article']} to {kept[-1]['article']}")
+
+      each_shard:
+        name: Forecast each shard
+        start_on:
+          - install
+          - fetch_model
+          - pick_articles
+        for_each:
+          items: ${{inputs.shards}}
+          block: forecast_shard
+
+      summarize:
+        name: Summarize the scores
+        uses: swaleio/duckdb
+        start_on:
+          - each_shard
+        args:
+          sql: |
+            CREATE TABLE scored AS
+              SELECT * FROM read_json('${{env.WORKFLOW_STORAGE}}/scores/*.jsonl',
+                                      columns = {'article': 'VARCHAR', 'days': 'BIGINT', 'mean_views': 'DOUBLE',
+                                                 'model_error': 'DOUBLE', 'plain_error': 'DOUBLE',
+                                                 'model_wins': 'BOOLEAN', 'forecast_from': 'DATE',
+                                                 'forecast': 'DOUBLE[]'});
+            COPY (SELECT * FROM scored ORDER BY article) TO '${{env.WORKFLOW_STORAGE}}/forecasts.parquet' (FORMAT parquet);
+            SELECT count(*) AS articles,
+                   round(100.0 * avg(model_wins::INT), 1) AS percent_the_model_wins,
+                   round(median(model_error), 1) AS median_model_error,
+                   round(median(plain_error), 1) AS median_plain_error,
+                   round(median(100.0 * (plain_error - model_error) / nullif(plain_error, 0)), 1) AS median_percent_better
+              FROM scored;
+            SELECT article, round(mean_views) AS mean_views, model_error, plain_error,
+                   round(100.0 * (plain_error - model_error) / nullif(plain_error, 0), 1) AS percent_better
+              FROM scored ORDER BY percent_better DESC LIMIT 5;
+            SELECT article, round(mean_views) AS mean_views, model_error, plain_error,
+                   round(100.0 * (plain_error - model_error) / nullif(plain_error, 0), 1) AS percent_better
+              FROM scored ORDER BY percent_better LIMIT 5;
+
+      publish:
+        name: Upload when asked
+        start_on:
+          - summarize
+        if:
+          condition: ${{inputs.hub_repo}}
+          true: upload
+
+  forecast_shard:
+    tasks:
+      forecast:
+        name: Forecast a shard
+        uses: swaleio/python-3-13
+        args:
+          script: |
+            import json, os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            shards = len(json.loads("""${{inputs.shards}}"""))
+            os.makedirs(f"{storage}/scores", exist_ok=True)
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/forecast-page-views/forecast.py",
+                            "--model", f"{storage}/model", "--articles", f"{storage}/articles.jsonl",
+                            "--shard", "${{tasks.each_shard.for_each.index}}", "--shards", str(shards),
+                            "--project", "${{inputs.project}}", "--days", "${{inputs.history_days}}",
+                            "--horizon", "${{inputs.horizon}}", "--period", "${{inputs.season}}",
+                            "--agent", """${{inputs.user_agent}}""",
+                            "--output", f"{storage}/scores/${{tasks.each_shard.for_each.index}}.jsonl"],
+                           env={**os.environ, "PYTHONPATH": f"{storage}/packages"}, check=True)
+
+  upload:
+    tasks:
+      upload_scores:
+        name: Upload to the Hugging Face Hub
+        uses: swaleio/hf-upload
+        args:
+          repo: ${{inputs.hub_repo}}
+          repo_type: dataset
+          source: ${{env.WORKFLOW_STORAGE}}/forecasts.parquet
+          path_in_repo: data/train.parquet
+          token: ${{secrets.hf_token}}

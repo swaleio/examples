@@ -1,0 +1,5 @@
+# What the satellite steps install into the python-3-13 task, with their dependencies.
+# rasterio's wheels carry their own GDAL, which reads the scenes over HTTPS.
+rasterio==1.5.2
+numpy==2.5.5
+pillow==13.0.0

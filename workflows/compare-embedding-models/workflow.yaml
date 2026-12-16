@@ -1,0 +1,189 @@
+name: Compare embedding models on a labeled retrieval set
+description: Serves each candidate embedding model in turn, embeds the same corpus and queries, and scores every model's search results against the set's own labels.
+compute_type: cpu-4
+
+inputs:
+  models:
+    description: Embedding models to compare, as a JSON array of Hugging Face repo ids; one GPU task serves each.
+    default: '["BAAI/bge-small-en-v1.5", "thenlper/gte-small"]'
+  corpus:
+    description: Parquet file or glob of the documents, as a DuckDB path, with an id column and the text to search.
+    default: hf://datasets/BeIR/scifact@refs%2Fconvert%2Fparquet/corpus/corpus/0000.parquet
+  queries:
+    description: Parquet file or glob of the queries, as a DuckDB path.
+    default: hf://datasets/BeIR/scifact@refs%2Fconvert%2Fparquet/queries/queries/0000.parquet
+  labels:
+    description: Parquet file or glob of the relevance labels, as a DuckDB path, with query-id, corpus-id and score columns.
+    default: hf://datasets/BeIR/scifact-qrels@refs%2Fconvert%2Fparquet/default/test/0000.parquet
+  top_k:
+    description: Number of results each metric looks at.
+    default: "10"
+  examples_ref:
+    description: Branch, tag or full commit SHA of swaleio/examples whose scripts run.
+    default: main
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch_scripts:
+        name: Fetch the example scripts
+        uses: swaleio/git-clone
+        args:
+          repository_url: https://github.com/swaleio/examples.git
+          revision: ${{inputs.examples_ref}}
+          dest: ${{env.WORKFLOW_STORAGE}}/examples
+
+      prepare:
+        name: Prepare the corpus, the queries and the labels
+        uses: swaleio/duckdb
+        args:
+          sql: |
+            CREATE TABLE labels AS
+              SELECT "query-id"::VARCHAR AS query_id, "corpus-id"::VARCHAR AS corpus_id, score
+              FROM '${{inputs.labels}}' WHERE score > 0;
+            COPY labels TO '${{env.WORKFLOW_STORAGE}}/labels.parquet' (FORMAT parquet);
+            -- Only the queries the labels judge can be scored.
+            COPY (
+              SELECT _id AS id, text FROM '${{inputs.queries}}'
+              WHERE _id IN (SELECT query_id FROM labels) ORDER BY id
+            ) TO '${{env.WORKFLOW_STORAGE}}/queries.jsonl' (FORMAT json);
+            COPY (
+              SELECT _id AS id, trim(coalesce(title, '') || ' ' || text) AS text
+              FROM '${{inputs.corpus}}' ORDER BY id
+            ) TO '${{env.WORKFLOW_STORAGE}}/corpus.jsonl' (FORMAT json);
+            SELECT (SELECT count(*) FROM '${{inputs.corpus}}') AS documents,
+                   count(DISTINCT query_id) AS queries,
+                   count(*) AS labeled_pairs,
+                   round(count(*) / count(DISTINCT query_id), 2) AS labels_per_query
+              FROM labels;
+
+      each_model:
+        name: Measure each model
+        start_on:
+          - fetch_scripts
+          - prepare
+        for_each:
+          items: ${{inputs.models}}
+          block: measure_model
+
+      rank:
+        name: Rank the models
+        uses: swaleio/duckdb
+        start_on:
+          - each_model
+        args:
+          sql: |
+            CREATE TABLE measured AS
+              SELECT * FROM read_json('${{env.WORKFLOW_STORAGE}}/score-*.jsonl',
+                                      columns = {'model': 'VARCHAR', 'ndcg': 'DOUBLE', 'recall': 'DOUBLE',
+                                                 'queries': 'BIGINT', 'documents': 'BIGINT'});
+            COPY (SELECT * FROM measured ORDER BY ndcg DESC)
+              TO '${{env.WORKFLOW_STORAGE}}/ranking.parquet' (FORMAT parquet);
+            SELECT model, ndcg AS "ndcg@${{inputs.top_k}}", recall AS "recall@${{inputs.top_k}}", queries, documents
+              FROM measured ORDER BY ndcg DESC;
+
+  measure_model:
+    tasks:
+      serve:
+        name: Serve the model
+        uses: swaleio/tei-serve
+        compute_type: a100-1
+        terminate_on:
+          - embed_corpus
+          - embed_queries
+        args:
+          model: ${{tasks.each_model.for_each.item}}
+          token: ${{secrets.hf_token}}
+
+      wait_ready:
+        name: Wait for the server
+        uses: swaleio/http-request
+        start_on:
+          - serve
+        args:
+          url: http://${{tasks.serve.ip-address}}:8080/health
+          retry: "360"
+          retry_delay: "5"
+          expected_status: "200"
+
+      embed_corpus:
+        name: Embed the documents
+        uses: swaleio/python-3-13
+        start_on:
+          - wait_ready
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/compare-embedding-models/embed.py",
+                            "--texts", f"{storage}/corpus.jsonl",
+                            "--server", "http://${{tasks.serve.ip-address}}:8080/embed",
+                            "--output", f"{storage}/embeddings/corpus-${{tasks.each_model.for_each.index}}.jsonl"],
+                           check=True)
+
+      embed_queries:
+        name: Embed the queries
+        uses: swaleio/python-3-13
+        start_on:
+          - wait_ready
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/compare-embedding-models/embed.py",
+                            "--texts", f"{storage}/queries.jsonl",
+                            "--server", "http://${{tasks.serve.ip-address}}:8080/embed",
+                            "--output", f"{storage}/embeddings/queries-${{tasks.each_model.for_each.index}}.jsonl"],
+                           check=True)
+
+      score:
+        name: Score this model's results
+        uses: swaleio/duckdb
+        start_on:
+          - embed_corpus
+          - embed_queries
+        args:
+          sql: |
+            CREATE TABLE documents AS
+              SELECT id, embedding::FLOAT[] AS embedding
+              FROM read_json('${{env.WORKFLOW_STORAGE}}/embeddings/corpus-${{tasks.each_model.for_each.index}}.jsonl',
+                             columns = {'id': 'VARCHAR', 'embedding': 'DOUBLE[]'});
+            CREATE TABLE questions AS
+              SELECT id, embedding::FLOAT[] AS embedding
+              FROM read_json('${{env.WORKFLOW_STORAGE}}/embeddings/queries-${{tasks.each_model.for_each.index}}.jsonl',
+                             columns = {'id': 'VARCHAR', 'embedding': 'DOUBLE[]'});
+            CREATE TABLE labels AS SELECT * FROM '${{env.WORKFLOW_STORAGE}}/labels.parquet';
+            -- The closest documents to each query, by cosine similarity.
+            CREATE TABLE found AS
+              SELECT q.id AS query_id, d.id AS corpus_id,
+                     row_number() OVER (PARTITION BY q.id
+                                        ORDER BY list_cosine_similarity(q.embedding, d.embedding) DESC, d.id) AS rank
+              FROM questions q, documents d
+              QUALIFY rank <= ${{inputs.top_k}};
+            CREATE TABLE judged AS
+              SELECT f.query_id, f.rank, (l.query_id IS NOT NULL)::INT AS relevant
+              FROM found f
+              LEFT JOIN labels l ON l.query_id = f.query_id AND l.corpus_id = f.corpus_id;
+            -- A query's best possible gain, which is what nDCG divides by.
+            CREATE TABLE best_possible AS
+              SELECT l.query_id, l.labeled, sum(1.0 / log2(r.rank + 1)) AS ideal_gain
+              FROM (SELECT query_id, count(*) AS labeled FROM labels GROUP BY query_id) l
+              JOIN (SELECT unnest(range(1, ${{inputs.top_k}} + 1)) AS rank) r ON r.rank <= least(l.labeled, ${{inputs.top_k}})
+              GROUP BY l.query_id, l.labeled;
+            COPY (
+              SELECT '${{tasks.each_model.for_each.item}}' AS model,
+                     round(avg(gain / ideal_gain), 4) AS ndcg,
+                     round(avg(found_labeled::DOUBLE / labeled), 4) AS recall,
+                     count(*) AS queries,
+                     (SELECT count(*) FROM documents) AS documents
+              FROM (
+                SELECT j.query_id, sum(j.relevant / log2(j.rank + 1)) AS gain, sum(j.relevant) AS found_labeled
+                FROM judged j GROUP BY j.query_id
+              ) per_query
+              JOIN best_possible USING (query_id)
+            ) TO '${{env.WORKFLOW_STORAGE}}/score-${{tasks.each_model.for_each.index}}.jsonl' (FORMAT json);
+            SELECT * FROM read_json('${{env.WORKFLOW_STORAGE}}/score-${{tasks.each_model.for_each.index}}.jsonl');

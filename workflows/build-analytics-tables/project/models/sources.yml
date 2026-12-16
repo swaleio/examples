@@ -1,0 +1,11 @@
+version: 2
+
+sources:
+  - name: raw
+    description: The CSV files the run reads, straight from their URLs.
+    meta:
+      external_location: "read_csv_auto('{{ env_var('ANALYTICS_RAW') }}/{name}.csv')"
+    tables:
+      - name: raw_customers
+      - name: raw_orders
+      - name: raw_payments

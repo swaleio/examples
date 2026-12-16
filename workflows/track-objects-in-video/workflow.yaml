@@ -1,0 +1,145 @@
+name: Follow named objects through a video
+description: Boxes the objects you name on a video's first frame, follows each one frame by frame with a tracking model, and writes a video with the masks drawn on.
+compute_type: cpu-4
+
+inputs:
+  video_url:
+    description: URL or workspace path of the video; anything FFmpeg reads.
+    default: https://download.blender.org/durian/trailer/sintel_trailer-480p.mp4
+  start:
+    description: Where to start, in seconds. The stretch taken should be one continuous shot, since a cut loses the objects.
+    default: "25.9"
+  seconds:
+    description: Seconds to follow.
+    default: "1.5"
+  fps:
+    description: Frames taken from each second, and the frame rate of the video written out.
+    default: "12"
+  width:
+    description: Width the frames are scaled to, in pixels. Memory grows with the frame size and the frame count.
+    default: "640"
+  objects:
+    description: What to look for, in lower case, each ending in a dot. This is what the first model reads.
+    default: a dragon. a person.
+  box_threshold:
+    description: How sure the first model must be to keep a box, from 0 to 1.
+    default: "0.35"
+  max_objects:
+    description: Most objects to follow, the highest scoring first.
+    default: "4"
+  detector:
+    description: Hugging Face repo id of the model that turns names into boxes.
+    default: IDEA-Research/grounding-dino-tiny
+  tracker:
+    description: Hugging Face repo id of the model that follows the objects.
+    default: facebook/sam2.1-hiera-small
+  examples_ref:
+    description: Branch, tag or full commit SHA of swaleio/examples whose scripts run.
+    default: main
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch_scripts:
+        name: Fetch the example scripts
+        uses: swaleio/git-clone
+        args:
+          repository_url: https://github.com/swaleio/examples.git
+          revision: ${{inputs.examples_ref}}
+          dest: ${{env.WORKFLOW_STORAGE}}/examples
+
+      fetch_detector:
+        name: Fetch the detector
+        uses: swaleio/hf-download
+        args:
+          repo: ${{inputs.detector}}
+          dest: ${{env.WORKFLOW_STORAGE}}/detector
+          token: ${{secrets.hf_token}}
+
+      fetch_tracker:
+        name: Fetch the tracker
+        uses: swaleio/hf-download
+        args:
+          repo: ${{inputs.tracker}}
+          dest: ${{env.WORKFLOW_STORAGE}}/tracker
+          token: ${{secrets.hf_token}}
+
+      take_frames:
+        name: Take the frames to follow
+        uses: swaleio/ffmpeg
+        args:
+          script: |
+            set -euo pipefail
+            mkdir -p "$WORKFLOW_STORAGE/frames"
+            ffmpeg -hide_banner -loglevel error -y -ss ${{inputs.start}} -t ${{inputs.seconds}} \
+              -i "${{inputs.video_url}}" \
+              -vf "fps=${{inputs.fps}},scale=${{inputs.width}}:-2" -q:v 2 \
+              "$WORKFLOW_STORAGE/frames/frame_%05d.jpg"
+            echo "Frames taken: $(ls "$WORKFLOW_STORAGE/frames" | wc -l)"
+
+      track:
+        name: Find the objects and follow them
+        uses: swaleio/transformers
+        compute_type: a100-1
+        start_on:
+          - fetch_scripts
+          - fetch_detector
+          - fetch_tracker
+          - take_frames
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/track-objects-in-video/track.py",
+                            "--detector", f"{storage}/detector", "--tracker", f"{storage}/tracker",
+                            "--frames", f"{storage}/frames",
+                            "--objects", """${{inputs.objects}}""",
+                            "--box-threshold", "${{inputs.box_threshold}}",
+                            "--max-objects", "${{inputs.max_objects}}",
+                            "--overlays", f"{storage}/overlays",
+                            "--output", f"{storage}/tracks.jsonl"], check=True)
+
+      encode:
+        name: Encode the drawn frames
+        uses: swaleio/ffmpeg
+        start_on:
+          - track
+        args:
+          script: |
+            set -euo pipefail
+            mkdir -p "$WORKFLOW_STORAGE/video"
+            ffmpeg -hide_banner -loglevel error -y -framerate ${{inputs.fps}} \
+              -i "$WORKFLOW_STORAGE/overlays/frame_%05d.jpg" \
+              -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -crf 18 -pix_fmt yuv420p \
+              "$WORKFLOW_STORAGE/video/tracked.mp4"
+            ffprobe -hide_banner -loglevel error -show_entries stream=width,height,nb_frames:format=duration \
+              -of default=noprint_wrappers=1 "$WORKFLOW_STORAGE/video/tracked.mp4"
+
+      summarize:
+        name: Summarize what was followed
+        uses: swaleio/duckdb
+        start_on:
+          - track
+        args:
+          sql: |
+            CREATE TABLE tracks AS
+              SELECT * FROM read_json('${{env.WORKFLOW_STORAGE}}/tracks.jsonl',
+                                      columns = {'frame': 'BIGINT', 'object_id': 'BIGINT', 'name': 'VARCHAR',
+                                                 'pixels': 'BIGINT', 'share_of_frame': 'DOUBLE',
+                                                 'top': 'BIGINT', 'left': 'BIGINT',
+                                                 'bottom': 'BIGINT', 'right': 'BIGINT'});
+            COPY (SELECT * FROM tracks ORDER BY object_id, frame)
+              TO '${{env.WORKFLOW_STORAGE}}/tracks.parquet' (FORMAT parquet);
+            SELECT object_id, any_value(name) AS name,
+                   count(*) FILTER (pixels > 0) AS frames_seen,
+                   count(*) AS frames,
+                   round(100.0 * avg(share_of_frame), 2) AS mean_percent_of_frame,
+                   min(frame) FILTER (pixels > 0) AS first_frame,
+                   max(frame) FILTER (pixels > 0) AS last_frame
+              FROM tracks GROUP BY object_id ORDER BY object_id;
+            SELECT frame, count(*) FILTER (pixels > 0) AS objects_in_frame,
+                   round(100.0 * sum(share_of_frame), 2) AS percent_of_frame_covered
+              FROM tracks GROUP BY frame ORDER BY frame LIMIT 10;

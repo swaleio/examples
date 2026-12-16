@@ -1,0 +1,151 @@
+name: Train candidates and keep the best model between runs
+description: Trains a model at several settings, compares the best with the one saved in a Swale repository on the same held-out rows, and replaces it only when it wins.
+compute_type: cpu-4
+
+inputs:
+  repository:
+    description: Swale repository in this run's project that keeps the best model so far, under the tag best.
+    default: income-model
+  data:
+    description: CSV or Parquet file of the table, as a DuckDB path.
+    default: hf://datasets/scikit-learn/adult-census-income/adult.csv
+  target:
+    description: Column to predict. This workflow predicts classes, not numbers.
+    default: income
+  test_percent:
+    description: Percentage of rows held out, the same rows for every candidate and for the saved model.
+    default: "20"
+  learning_rates:
+    description: Learning rates to train, as a JSON array; one CPU task trains each.
+    default: '["0.03", "0.06", "0.12"]'
+  max_iterations:
+    description: Largest number of boosting iterations per candidate.
+    default: "300"
+  metric:
+    description: Metric that decides, as named in a candidate's metrics.json - roc_auc, accuracy or macro_f1.
+    default: roc_auc
+  margin:
+    description: How much better than the saved model this run's best must be before it replaces it.
+    default: "0.002"
+  examples_ref:
+    description: Branch, tag or full commit SHA of swaleio/examples whose scripts run.
+    default: main
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch_scripts:
+        name: Fetch the example scripts
+        uses: swaleio/git-clone
+        args:
+          repository_url: https://github.com/swaleio/examples.git
+          revision: ${{inputs.examples_ref}}
+          dest: ${{env.WORKFLOW_STORAGE}}/examples
+
+      pull_saved:
+        name: Pull the saved model
+        uses: swaleio/swale-pull
+        args:
+          target: ${{env.WORKFLOW_PROJECT_NAME}}/${{inputs.repository}}:best
+          dest: ${{env.WORKFLOW_STORAGE}}/saved
+          account: ${{env.WORKFLOW_ACCOUNT_NAME}}
+          token: ${{secrets.WORKFLOW_TOKEN}}
+          ignore_not_found: "true"
+
+      split:
+        name: Split the rows
+        uses: swaleio/duckdb
+        args:
+          sql: |
+            CREATE TABLE source AS SELECT * FROM '${{inputs.data}}';
+            SELECT "${{inputs.target}}", count(*) AS rows FROM source GROUP BY ALL ORDER BY rows DESC LIMIT 20;
+            -- A row's hash decides its split, so every run holds out the same rows.
+            CREATE TABLE split AS
+              SELECT *, hash(row_number() OVER ()) % 100 < ${{inputs.test_percent}} AS held_out FROM source;
+            COPY (SELECT * EXCLUDE (held_out) FROM split WHERE NOT held_out)
+              TO '${{env.WORKFLOW_STORAGE}}/train.parquet' (FORMAT parquet);
+            COPY (SELECT * EXCLUDE (held_out) FROM split WHERE held_out)
+              TO '${{env.WORKFLOW_STORAGE}}/test.parquet' (FORMAT parquet);
+            SELECT held_out, count(*) AS rows FROM split GROUP BY ALL;
+
+      each_candidate:
+        name: Train each candidate
+        start_on:
+          - fetch_scripts
+          - split
+        for_each:
+          items: ${{inputs.learning_rates}}
+          block: train_candidate
+
+      compare:
+        name: Compare with the saved model
+        uses: swaleio/python-3-13
+        start_on:
+          - pull_saved
+          - each_candidate
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            examples = f"{storage}/examples"
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
+                            "-r", f"{examples}/requirements/cpu-tabular.txt"], check=True)
+            subprocess.run([sys.executable, f"{examples}/workflows/keep-the-best-model/compare.py",
+                            "--candidates", f"{storage}/candidates", "--saved", f"{storage}/saved",
+                            "--test", f"{storage}/test.parquet", "--metric", "${{inputs.metric}}",
+                            "--margin", "${{inputs.margin}}", "--output", f"{storage}/winner"],
+                           env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
+
+      promote:
+        name: Save the winner when it beats the saved model
+        start_on:
+          - compare
+        if:
+          condition: ${{env.REPLACE}}
+          true: save
+
+  train_candidate:
+    tasks:
+      train:
+        name: Train a candidate
+        uses: swaleio/python-3-13
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            examples = f"{storage}/examples"
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
+                            "-r", f"{examples}/requirements/cpu-tabular.txt"], check=True)
+            subprocess.run([sys.executable, f"{examples}/workflows/keep-the-best-model/train_candidate.py",
+                            "--train", f"{storage}/train.parquet", "--test", f"{storage}/test.parquet",
+                            "--target", "${{inputs.target}}",
+                            "--learning-rate", "${{tasks.each_candidate.for_each.item}}",
+                            "--max-iterations", "${{inputs.max_iterations}}",
+                            "--output", f"{storage}/candidates/${{tasks.each_candidate.for_each.index}}"],
+                           env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
+
+  save:
+    tasks:
+      push_best:
+        name: Replace the saved model
+        uses: swaleio/swale-push
+        args:
+          target: ${{env.WORKFLOW_PROJECT_NAME}}/${{inputs.repository}}:best
+          source: ${{env.WORKFLOW_STORAGE}}/winner
+          account: ${{env.WORKFLOW_ACCOUNT_NAME}}
+          token: ${{secrets.WORKFLOW_TOKEN}}
+
+      push_history:
+        name: Keep a copy under this run's own tag
+        uses: swaleio/swale-push
+        start_on:
+          - push_best
+        args:
+          target: ${{env.WORKFLOW_PROJECT_NAME}}/${{inputs.repository}}:run-${{env.WORKFLOW_RUN_ID}}
+          source: ${{env.WORKFLOW_STORAGE}}/winner
+          account: ${{env.WORKFLOW_ACCOUNT_NAME}}
+          token: ${{secrets.WORKFLOW_TOKEN}}

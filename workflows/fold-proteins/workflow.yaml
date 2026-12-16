@@ -1,0 +1,176 @@
+name: Fold proteins and rank them by confidence
+description: Predicts the structure of every protein in a FASTA file with ESMFold, in parallel GPU tasks, and ranks the structures by the model's own confidence.
+compute_type: cpu-4
+
+inputs:
+  model:
+    description: Hugging Face repo id of the folding model.
+    default: biohub/esmfold_v1
+  fasta_url:
+    description: URL of the FASTA file to fold.
+    default: https://rest.uniprot.org/uniprotkb/stream?format=fasta&size=500&query=%28reviewed%3Atrue%29%20AND%20%28organism_id%3A83333%29%20AND%20%28length%3A%5B60%20TO%20140%5D%29%20AND%20%28existence%3A1%29
+  max_residues:
+    description: Longest sequence to fold. Memory grows with the square of the length, so raise it with care.
+    default: "400"
+  limit:
+    description: Number of proteins to fold, taken in the order the file lists them.
+    default: "32"
+  shards:
+    description: Folding shards, as a JSON array; one GPU task runs per element.
+    default: '["0", "1"]'
+  chunk_size:
+    description: Chunk size the folding trunk works in. Smaller uses less memory and runs slower.
+    default: "64"
+  examples_ref:
+    description: Branch, tag or full commit SHA of swaleio/examples whose scripts run.
+    default: main
+  hub_repo:
+    description: Hugging Face dataset repo to upload the ranking to, as namespace/name. Leave empty to keep it on the workspace only.
+    default: ""
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch_scripts:
+        name: Fetch the example scripts
+        uses: swaleio/git-clone
+        args:
+          repository_url: https://github.com/swaleio/examples.git
+          revision: ${{inputs.examples_ref}}
+          dest: ${{env.WORKFLOW_STORAGE}}/examples
+
+      fetch_model:
+        name: Fetch the model
+        uses: swaleio/hf-download
+        args:
+          repo: ${{inputs.model}}
+          dest: ${{env.WORKFLOW_STORAGE}}/model
+          token: ${{secrets.hf_token}}
+
+      fetch_fasta:
+        name: Fetch the FASTA file
+        uses: swaleio/http-request
+        args:
+          url: ${{inputs.fasta_url}}
+          response_path: ${{env.WORKFLOW_STORAGE}}/proteins.fasta
+          expected_status: "200"
+
+      prepare:
+        name: Read the FASTA file
+        uses: swaleio/python-3-13
+        start_on:
+          - fetch_fasta
+        args:
+          script: |
+            import json, os
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            longest, limit = int("${{inputs.max_residues}}"), int("${{inputs.limit}}")
+
+            def entries(path):
+                header, residues = None, []
+                for line in open(path):
+                    line = line.strip()
+                    if line.startswith(">"):
+                        if header:
+                            yield header, "".join(residues)
+                        header, residues = line[1:], []
+                    elif line:
+                        residues.append(line)
+                if header:
+                    yield header, "".join(residues)
+
+            kept, skipped = [], 0
+            for header, sequence in entries(f"{storage}/proteins.fasta"):
+                if len(sequence) > longest:
+                    skipped += 1
+                    continue
+                fields = header.split("|")
+                identifier = fields[1] if len(fields) > 2 else header.split()[0]
+                kept.append({"id": identifier, "name": header, "sequence": sequence})
+                if len(kept) == limit:
+                    break
+            if not kept:
+                raise SystemExit(f"No sequence of at most {longest} residues in the file")
+
+            with open(f"{storage}/proteins.jsonl", "w") as file:
+                for protein in kept:
+                    file.write(json.dumps(protein) + "\n")
+            lengths = sorted(len(protein["sequence"]) for protein in kept)
+            print(f"Folding {len(kept)} proteins of {lengths[0]} to {lengths[-1]} residues; "
+                  f"{skipped} were longer than {longest}")
+
+      each_shard:
+        name: Fold each shard
+        start_on:
+          - fetch_scripts
+          - fetch_model
+          - prepare
+        for_each:
+          items: ${{inputs.shards}}
+          block: fold_shard
+
+      rank:
+        name: Rank the structures by confidence
+        uses: swaleio/duckdb
+        start_on:
+          - each_shard
+        args:
+          sql: |
+            CREATE TABLE folded AS
+              SELECT * FROM read_json('${{env.WORKFLOW_STORAGE}}/confidence/*.jsonl',
+                                      columns = {'id': 'VARCHAR', 'name': 'VARCHAR', 'length': 'BIGINT',
+                                                 'plddt': 'DOUBLE', 'ptm': 'DOUBLE'});
+            COPY (SELECT * FROM folded ORDER BY plddt DESC)
+              TO '${{env.WORKFLOW_STORAGE}}/ranking.parquet' (FORMAT parquet);
+            SELECT count(*) AS proteins, round(avg(plddt), 1) AS mean_plddt,
+                   round(avg(ptm), 3) AS mean_ptm,
+                   sum((plddt >= 90)::INT) AS very_high,
+                   sum((plddt >= 70 AND plddt < 90)::INT) AS confident,
+                   sum((plddt < 70)::INT) AS low
+              FROM folded;
+            SELECT id, length, plddt, ptm, name FROM folded ORDER BY plddt DESC LIMIT 5;
+            SELECT id, length, plddt, ptm, name FROM folded ORDER BY plddt LIMIT 5;
+
+      publish:
+        name: Upload when asked
+        start_on:
+          - rank
+        if:
+          condition: ${{inputs.hub_repo}}
+          true: upload
+
+  fold_shard:
+    tasks:
+      fold:
+        name: Fold proteins
+        uses: swaleio/transformers
+        compute_type: a100-1
+        args:
+          script: |
+            import json, os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            shards = len(json.loads("""${{inputs.shards}}"""))
+            os.makedirs(f"{storage}/confidence", exist_ok=True)
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/fold-proteins/fold.py",
+                            "--model", f"{storage}/model", "--proteins", f"{storage}/proteins.jsonl",
+                            "--shard", "${{tasks.each_shard.for_each.index}}", "--shards", str(shards),
+                            "--chunk-size", "${{inputs.chunk_size}}",
+                            "--structures", f"{storage}/structures",
+                            "--output", f"{storage}/confidence/${{tasks.each_shard.for_each.index}}.jsonl"],
+                           check=True)
+
+  upload:
+    tasks:
+      upload_ranking:
+        name: Upload to the Hugging Face Hub
+        uses: swaleio/hf-upload
+        args:
+          repo: ${{inputs.hub_repo}}
+          repo_type: dataset
+          source: ${{env.WORKFLOW_STORAGE}}/ranking.parquet
+          path_in_repo: data/train.parquet
+          token: ${{secrets.hf_token}}

@@ -1,0 +1,124 @@
+name: Redact personal data and count what leaked
+description: Replaces the personal details in a pile of documents with labels, then checks each redacted copy for the values the set says were in it and reports the leaks.
+compute_type: cpu-4
+
+inputs:
+  documents:
+    description: Parquet file or glob of the documents, as a DuckDB path.
+    default: hf://datasets/gretelai/gretel-pii-masking-en-v1/data/test-00000-of-00001.parquet
+  text_column:
+    description: Column holding each document's text.
+    default: text
+  entities_column:
+    description: Column listing the personal details each document holds. The leak check reads it; redaction never does.
+    default: entities
+  limit:
+    description: Documents to read.
+    default: "400"
+  shards:
+    description: Redaction shards, as a JSON array; one CPU task runs per element.
+    default: '["0", "1", "2", "3"]'
+  score_threshold:
+    description: How sure the analyzer must be to redact something, from 0 to 1. Lower redacts more and reads worse.
+    default: "0.4"
+  language:
+    description: Language the documents are in, as a two-letter code the analyzer knows.
+    default: en
+  examples_ref:
+    description: Branch, tag or full commit SHA of swaleio/examples whose scripts run.
+    default: main
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch_scripts:
+        name: Fetch the example scripts
+        uses: swaleio/git-clone
+        args:
+          repository_url: https://github.com/swaleio/examples.git
+          revision: ${{inputs.examples_ref}}
+          dest: ${{env.WORKFLOW_STORAGE}}/examples
+
+      install:
+        name: Install the packages once
+        uses: swaleio/python-3-13
+        start_on:
+          - fetch_scripts
+        args:
+          script: |
+            import os, subprocess, sys
+
+            # Onto the workspace, which every task of the run mounts: each redaction task
+            # imports the packages from there instead of installing its own copy.
+            storage = os.environ["WORKFLOW_STORAGE"]
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", f"{storage}/packages",
+                            "-r", f"{storage}/examples/requirements/cpu-redaction.txt"], check=True)
+
+      prepare:
+        name: Prepare the documents
+        uses: swaleio/duckdb
+        args:
+          sql: |
+            COPY (SELECT uid, "${{inputs.text_column}}" AS text, "${{inputs.entities_column}}" AS entities
+                  FROM '${{inputs.documents}}' LIMIT ${{inputs.limit}})
+              TO '${{env.WORKFLOW_STORAGE}}/documents.jsonl' (FORMAT json);
+            SELECT count(*) AS documents, round(avg(length(text))) AS mean_characters
+              FROM read_json('${{env.WORKFLOW_STORAGE}}/documents.jsonl');
+
+      each_shard:
+        name: Redact each shard
+        start_on:
+          - install
+          - prepare
+        for_each:
+          items: ${{inputs.shards}}
+          block: redact_shard
+
+      report:
+        name: Report what leaked
+        uses: swaleio/duckdb
+        start_on:
+          - each_shard
+        args:
+          sql: |
+            CREATE TABLE checks AS
+              SELECT * FROM read_json('${{env.WORKFLOW_STORAGE}}/checks/*.jsonl',
+                                      columns = {'uid': 'VARCHAR', 'value': 'VARCHAR', 'kind': 'VARCHAR',
+                                                 'leaked': 'BOOLEAN', 'found_by_presidio': 'BIGINT'});
+            COPY checks TO '${{env.WORKFLOW_STORAGE}}/checks.parquet' (FORMAT parquet);
+            SELECT count(*) AS details, count(DISTINCT uid) AS documents,
+                   sum(leaked::INT) AS leaked,
+                   round(100.0 * sum(leaked::INT) / count(*), 2) AS leak_percent,
+                   count(DISTINCT uid) FILTER (uid IN (SELECT uid FROM checks WHERE leaked)) AS documents_with_a_leak
+              FROM checks;
+            SELECT kind, count(*) AS details, sum(leaked::INT) AS leaked,
+                   round(100.0 * sum(leaked::INT) / count(*), 2) AS leak_percent
+              FROM checks GROUP BY kind HAVING sum(leaked::INT) > 0
+              ORDER BY leaked DESC, kind LIMIT 15;
+            SELECT kind, count(*) AS details FROM checks GROUP BY kind
+              HAVING sum(leaked::INT) = 0 ORDER BY details DESC LIMIT 10;
+
+  redact_shard:
+    tasks:
+      redact:
+        name: Redact the documents
+        uses: swaleio/python-3-13
+        args:
+          script: |
+            import json, os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            shards = len(json.loads("""${{inputs.shards}}"""))
+            for folder in ("redacted", "checks"):
+                os.makedirs(f"{storage}/{folder}", exist_ok=True)
+            index = "${{tasks.each_shard.for_each.index}}"
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/redact-personal-data/redact.py",
+                            "--documents", f"{storage}/documents.jsonl",
+                            "--shard", index, "--shards", str(shards),
+                            "--language", "${{inputs.language}}",
+                            "--score-threshold", "${{inputs.score_threshold}}",
+                            "--redacted", f"{storage}/redacted/{index}.jsonl",
+                            "--output", f"{storage}/checks/{index}.jsonl"],
+                           env={**os.environ, "PYTHONPATH": f"{storage}/packages"}, check=True)
