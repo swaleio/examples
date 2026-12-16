@@ -27,9 +27,10 @@ another model.
 model runs, so the comparison cannot turn on one model having been given a
 sharper picture. Only the pages the chosen checks refer to are rendered.
 
-**Each model keeps to its own task's scratch** for its weights and its
-requests, so two models never collide, and only the readings land on the shared
-workspace, where the scorer finds a folder per model.
+**Each model's files are numbered** by its place in the list: its weights in
+`models/<n>`, its requests and its readings beside them, so models that run at
+the same time never collide. The scorer then finds one folder of readings per
+model.
 
 Adding a model is one entry in `models`. The models in the default list all run
 on the engine's own settings; a model that needs a flag can be given one through

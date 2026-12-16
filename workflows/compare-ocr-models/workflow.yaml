@@ -109,7 +109,7 @@ blocks:
         uses: swaleio/hf-download
         args:
           repo: ${{tasks.each_model.for_each.item}}
-          dest: ${{env.WORKFLOW_TASK_STORAGE}}/model
+          dest: ${{env.WORKFLOW_STORAGE}}/models/${{tasks.each_model.for_each.index}}
           token: ${{secrets.hf_token}}
 
       requests:
@@ -120,7 +120,7 @@ blocks:
             COPY (
               SELECT parse_filename(i.filename, true) AS custom_id,
                      'POST' AS method, '/v1/chat/completions' AS url,
-                     {'model': '${{env.WORKFLOW_TASK_STORAGE}}/model',
+                     {'model': '${{env.WORKFLOW_STORAGE}}/models/${{tasks.each_model.for_each.index}}',
                       'messages': [{'role': 'user', 'content': [
                         {'type': 'image_url', 'image_url': {'url': 'data:image/png;base64,' || base64(i.content)}},
                         {'type': 'text', 'text': $$${{inputs.instruction}}$$}]}],
@@ -128,7 +128,7 @@ blocks:
                       'temperature': 0} AS body
               FROM read_blob('${{env.WORKFLOW_STORAGE}}/images/*.png') i
               ORDER BY custom_id
-            ) TO '${{env.WORKFLOW_TASK_STORAGE}}/requests.jsonl' (FORMAT json);
+            ) TO '${{env.WORKFLOW_STORAGE}}/requests-${{tasks.each_model.for_each.index}}.jsonl' (FORMAT json);
             SELECT count(*) AS pages FROM read_blob('${{env.WORKFLOW_STORAGE}}/images/*.png');
 
       read:
@@ -139,9 +139,9 @@ blocks:
           - fetch_model
           - requests
         args:
-          model: ${{env.WORKFLOW_TASK_STORAGE}}/model
-          input_file: ${{env.WORKFLOW_TASK_STORAGE}}/requests.jsonl
-          output_file: ${{env.WORKFLOW_TASK_STORAGE}}/readings.jsonl
+          model: ${{env.WORKFLOW_STORAGE}}/models/${{tasks.each_model.for_each.index}}
+          input_file: ${{env.WORKFLOW_STORAGE}}/requests-${{tasks.each_model.for_each.index}}.jsonl
+          output_file: ${{env.WORKFLOW_STORAGE}}/readings-${{tasks.each_model.for_each.index}}.jsonl
 
       collect:
         name: Write this model's readings where the scorer looks
@@ -153,9 +153,9 @@ blocks:
             import os, subprocess, sys
 
             storage = os.environ["WORKFLOW_STORAGE"]
-            scratch = os.environ["WORKFLOW_TASK_STORAGE"]
             # The folder's name is what the scorer calls this candidate.
             name = "${{tasks.each_model.for_each.item}}".replace("/", "__")
             subprocess.run([sys.executable, f"{storage}/examples/workflows/compare-ocr-models/write_markdown.py",
-                            "--pages", f"{storage}/pages.jsonl", "--readings", f"{scratch}/readings.jsonl",
+                            "--pages", f"{storage}/pages.jsonl",
+                            "--readings", f"{storage}/readings-${{tasks.each_model.for_each.index}}.jsonl",
                             "--output", f"{storage}/benchmark/bench_data/{name}"], check=True)
