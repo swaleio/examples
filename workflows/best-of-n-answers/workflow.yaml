@@ -77,8 +77,8 @@ blocks:
             CREATE TABLE asked AS
               SELECT 'q-' || lpad((row_number() OVER () - 1)::VARCHAR, 5, '0') AS question_id,
                      "${{inputs.question_column}}" AS question,
-                     -- GSM8K puts the right answer after #### at the end of its worked answer.
-                     replace(trim(split_part("${{inputs.answer_column}}", '####', 2)), ',', '') AS right_answer
+                     -- The last number of a worked answer is its result, however the answer marks it.
+                     replace(regexp_extract_all("${{inputs.answer_column}}", '-?[0-9][0-9,]*(?:\.[0-9]+)?')[-1], ',', '') AS right_answer
               FROM (SELECT * FROM '${{inputs.questions}}' LIMIT ${{inputs.limit}});
             COPY asked TO '${{env.WORKFLOW_STORAGE}}/questions.parquet' (FORMAT parquet);
             COPY (
@@ -86,7 +86,7 @@ blocks:
                      {'model': '${{env.WORKFLOW_STORAGE}}/model',
                       'messages': [{'role': 'user', 'content':
                         question || chr(10) || chr(10)
-                        || 'Work it out step by step, then write the final number on its own last line after ####.'}],
+                        || 'Work it out step by step, and end with the final answer as a number.'}],
                       'n': ${{inputs.samples}},
                       'temperature': ${{inputs.temperature}},
                       'max_tokens': ${{inputs.max_tokens}},
@@ -136,8 +136,8 @@ blocks:
           sql: |
             CREATE TABLE scored AS
               SELECT s.question_id, s.sample, s.answer, s.reward, q.right_answer,
-                     -- The final number the answer gives, read from its last #### line.
-                     replace(regexp_extract(s.answer, '####\s*(-?[0-9][0-9,]*(?:\.[0-9]+)?)', 1), ',', '') AS given
+                     -- The same rule reads each sampled answer, so it works however the model marks its result.
+                     coalesce(replace(regexp_extract_all(s.answer, '-?[0-9][0-9,]*(?:\.[0-9]+)?')[-1], ',', ''), '') AS given
               FROM read_json('${{env.WORKFLOW_STORAGE}}/scored.jsonl',
                              columns = {'question_id': 'VARCHAR', 'sample': 'BIGINT',
                                         'answer': 'VARCHAR', 'reward': 'DOUBLE'}) s
