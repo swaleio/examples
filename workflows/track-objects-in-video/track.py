@@ -64,7 +64,7 @@ def main():
     tracker_processor = Sam2VideoProcessor.from_pretrained(args.tracker)
     tracker = Sam2VideoModel.from_pretrained(args.tracker).to("cuda", dtype=torch.bfloat16).eval()
     session = tracker_processor.init_video_session(video=frames, inference_device="cuda",
-                                                   torch_dtype=torch.bfloat16)
+                                                   dtype=torch.bfloat16)
     tracker_processor.add_inputs_to_inference_session(
         inference_session=session, frame_idx=0,
         obj_ids=[each["object_id"] for each in objects],
@@ -73,7 +73,7 @@ def main():
     os.makedirs(args.overlays, exist_ok=True)
     names = {each["object_id"]: each["name"] for each in objects}
     with open(args.output, "w") as output, torch.no_grad():
-        for step in tracker.propagate_in_video_iterator(session):
+        for step in tracker.propagate_in_video_iterator(session, start_frame_idx=0):
             masks = tracker_processor.post_process_masks(
                 [step.pred_masks], original_sizes=[[session.video_height, session.video_width]],
                 binarize=True)[0]
