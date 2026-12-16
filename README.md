@@ -60,7 +60,7 @@ tools/check_workflows.py         the check CI runs on every workflow
 | [label-text](workflows/label-text) | Labels texts with one of a fixed set of labels and measures agreement | vLLM batch |
 | [classify-images](workflows/classify-images) | Labels images with a vision-language model and measures agreement | vLLM batch |
 | [detect-objects](workflows/detect-objects) | Finds objects as bounding boxes with a vision-language model | vLLM batch |
-| [track-objects-in-video](workflows/track-objects-in-video) | Follows the objects you name through a video and draws their masks | detection, tracking |
+| [track-objects-in-video](workflows/track-objects-in-video) | Follows the objects you name through a video and draws their masks | transformers |
 | [caption-video](workflows/caption-video) | Captions a video frame by frame and summarizes it | vLLM batch |
 | [ocr-pages](workflows/ocr-pages) | Transcribes a PDF page by page with a vision-language model | vLLM batch |
 | [compare-ocr-models](workflows/compare-ocr-models) | Has several OCR models read the same pages and scores them against a benchmark | vLLM batch, one per model |
@@ -82,6 +82,7 @@ tools/check_workflows.py         the check CI runs on every workflow
 | [retrieval-index](workflows/retrieval-index) | Builds a RAG index from PDFs and answers a test query | TEI |
 | [semantic-deduplication](workflows/semantic-deduplication) | Drops rows that mean nearly the same | vLLM batch |
 | [entity-extraction](workflows/entity-extraction) | Extracts named entities of types you name with GLiNER | none |
+| [redact-personal-data](workflows/redact-personal-data) | Redacts personal details across many documents and measures what leaked | none |
 | [web-text-curation](workflows/web-text-curation) | Filters and deduplicates web text with datatrove | none |
 | [build-analytics-tables](workflows/build-analytics-tables) | Builds tested staging views and analytics tables with dbt on DuckDB | none |
 | [compare-embedding-models](workflows/compare-embedding-models) | Measures which embedding model retrieves best on a labeled set | TEI, one per model |
