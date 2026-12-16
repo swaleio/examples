@@ -23,13 +23,13 @@ inputs:
     default: transcription
   train_clips:
     description: Clips to train on.
-    default: "400"
+    default: "2000"
   eval_clips:
     description: Held-out clips to measure on.
-    default: "150"
+    default: "350"
   steps:
     description: Training steps.
-    default: "300"
+    default: "500"
   batch_size:
     description: Clips per training step.
     default: "8"

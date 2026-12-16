@@ -32,8 +32,10 @@ transcripts are compared after the same tidying: case folded and punctuation
 removed. The run also lists the clips that improved most and any that got
 worse.
 
-A few hundred clips and a few hundred steps is enough to show the direction;
-more of both is what a real fine-tune takes.
+What moves the error rate on clips the model never saw is clips, not passes
+over them: a couple of thousand clips seen twice teaches the language, while a
+few hundred seen many times over fits those clips instead. Raise `train_clips`
+and `steps` together to keep the passes over the data where they are.
 
 ## Inputs
 
@@ -44,9 +46,9 @@ more of both is what a real fine-tune takes.
 | `eval_dataset` | the Dutch test split of `google/fleurs` | The held-out clips, which the model never trains on. |
 | `language` | `dutch` | Language of the clips, as the model names it. |
 | `audio_column`, `text_column` | `audio`, `transcription` | The columns holding the clips and what is said. |
-| `train_clips` | `400` | Clips to train on. |
-| `eval_clips` | `150` | Held-out clips to measure on. |
-| `steps` | `300` | Training steps. |
+| `train_clips` | `2000` | Clips to train on. |
+| `eval_clips` | `350` | Held-out clips to measure on. |
+| `steps` | `500` | Training steps. |
 | `batch_size` | `8` | Clips per step. |
 | `learning_rate` | `1e-5` | Learning rate. |
 | `examples_ref` | `main` | Branch, tag or full commit SHA of this repository whose scripts run. |
