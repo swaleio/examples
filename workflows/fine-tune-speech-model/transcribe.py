@@ -39,7 +39,7 @@ def main():
             spoken = model.generate(features.input_features.to("cuda", dtype=model.dtype),
                                     language=args.language, task="transcribe", max_new_tokens=200)
             for row, text in zip(batch, processor.batch_decode(spoken, skip_special_tokens=True)):
-                output.write(json.dumps({"id": row["id"], "reference": row["text"],
+                output.write(json.dumps({"clip": row["clip"], "reference": row["text"],
                                          "transcript": text.strip()}) + "\n")
             output.flush()
             print(f"{min(start + args.batch_size, len(rows))} of {len(rows)}", flush=True)

@@ -48,6 +48,6 @@ def samples_of(blob):
 
 
 def rows_of(path, audio_column="audio", text_column="transcription"):
-    table = pq.read_table(path, columns=["id", audio_column, text_column])
+    table = pq.read_table(path, columns=["clip", audio_column, text_column])
     for row in table.to_pylist():
-        yield {"id": row["id"], "audio": samples_of(row[audio_column]["bytes"]), "text": row[text_column]}
+        yield {"clip": row["clip"], "audio": samples_of(row[audio_column]["bytes"]), "text": row[text_column]}

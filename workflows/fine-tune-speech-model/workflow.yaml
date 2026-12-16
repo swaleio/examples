@@ -69,13 +69,16 @@ blocks:
         uses: swaleio/duckdb
         args:
           sql: |
+            -- Each clip gets its own number, since a dataset can hold several recordings of one sentence under one id.
             COPY (
-              SELECT id, "${{inputs.audio_column}}" AS audio, "${{inputs.text_column}}" AS transcription
-              FROM '${{inputs.dataset}}' LIMIT ${{inputs.train_clips}}
+              SELECT row_number() OVER () - 1 AS clip, audio, transcription
+              FROM (SELECT "${{inputs.audio_column}}" AS audio, "${{inputs.text_column}}" AS transcription
+                    FROM '${{inputs.dataset}}' LIMIT ${{inputs.train_clips}})
             ) TO '${{env.WORKFLOW_STORAGE}}/train.parquet' (FORMAT parquet);
             COPY (
-              SELECT id, "${{inputs.audio_column}}" AS audio, "${{inputs.text_column}}" AS transcription
-              FROM '${{inputs.eval_dataset}}' LIMIT ${{inputs.eval_clips}}
+              SELECT row_number() OVER () - 1 AS clip, audio, transcription
+              FROM (SELECT "${{inputs.audio_column}}" AS audio, "${{inputs.text_column}}" AS transcription
+                    FROM '${{inputs.eval_dataset}}' LIMIT ${{inputs.eval_clips}})
             ) TO '${{env.WORKFLOW_STORAGE}}/eval.parquet' (FORMAT parquet);
             SELECT 'training' AS split, count(*) AS clips,
                    round(sum(octet_length(audio.bytes)) / 1e6, 1) AS megabytes,

@@ -47,7 +47,7 @@ def main():
             for line in file:
                 row = json.loads(line)
                 reference = words_of(row["reference"])
-                clip = counted.setdefault(row["id"], {"clip": row["id"], "words": len(reference),
+                clip = counted.setdefault(row["clip"], {"clip": row["clip"], "words": len(reference),
                                                       "reference": row["reference"]})
                 clip[f"{name}_edits"] = edits(reference, words_of(row["transcript"]))
                 clip[f"{name}_transcript"] = row["transcript"]
