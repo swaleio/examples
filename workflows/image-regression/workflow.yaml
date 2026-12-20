@@ -8,10 +8,10 @@ inputs:
     default: google/vit-base-patch16-224-in21k
   train_data:
     description: Parquet file or glob of training images with a Hugging Face Image column, as a DuckDB path.
-    default: hf://datasets/keremberke/construction-safety-object-detection@~parquet/full/train/*.parquet
+    default: hf://datasets/keremberke/construction-safety-object-detection@refs%2Fconvert%2Fparquet/full/train/*.parquet
   eval_data:
     description: Parquet file or glob of evaluation images, as a DuckDB path.
-    default: hf://datasets/keremberke/construction-safety-object-detection@~parquet/full/validation/*.parquet
+    default: hf://datasets/keremberke/construction-safety-object-detection@refs%2Fconvert%2Fparquet/full/validation/*.parquet
   image_column:
     description: Image column, a struct holding the encoded image in its bytes field.
     default: image

@@ -1,0 +1,176 @@
+name: Measure water area month by month
+description: Finds the clearest satellite scene of each month over an area, measures the water in each on its own task, and reports how the area changed through the year.
+compute_type: cpu-4
+
+inputs:
+  bounds:
+    description: The area to measure, as west,south,east,north in degrees. It has to sit inside one scene.
+    default: "-114.85,36.0,-114.3,36.45"
+  year:
+    description: Year to measure.
+    default: "2026"
+  tile:
+    description: Scene grid square the measurements come from, so every month covers the same ground.
+    default: MGRS-11SPV
+  max_cloud:
+    description: Highest cloud cover a scene may report, as a percentage, to be considered.
+    default: "20"
+  threshold:
+    description: Water index above which a pixel counts as water. Zero is the usual mark.
+    default: "0.0"
+  catalog_url:
+    description: STAC search endpoint the scenes are found through.
+    default: https://earth-search.aws.element84.com/v1/search
+  collection:
+    description: Scene collection to search.
+    default: sentinel-2-l2a
+  examples_ref:
+    description: Branch, tag or full commit SHA of swaleio/examples whose scripts run.
+    default: main
+  hub_repo:
+    description: Hugging Face dataset repo to upload the measurements to, as namespace/name. Leave empty to keep them on the workspace only.
+    default: ""
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch_scripts:
+        name: Fetch the example scripts
+        uses: swaleio/git-clone
+        args:
+          repository_url: https://github.com/swaleio/examples.git
+          revision: ${{inputs.examples_ref}}
+          dest: ${{env.WORKFLOW_STORAGE}}/examples
+
+      install:
+        name: Install the packages once
+        uses: swaleio/python-3-13
+        start_on:
+          - fetch_scripts
+        args:
+          script: |
+            import os, subprocess, sys
+
+            # Onto the workspace, which every task of the run mounts, so each month's
+            # task imports the packages from there instead of installing its own copy.
+            storage = os.environ["WORKFLOW_STORAGE"]
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", f"{storage}/packages",
+                            "-r", f"{storage}/examples/requirements/cpu-geo.txt"], check=True)
+
+      find_scenes:
+        name: Find the clearest scene of each month
+        uses: swaleio/python-3-13
+        args:
+          script: |
+            import json, os, urllib.request
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            west, south, east, north = [float(value) for value in "${{inputs.bounds}}".split(",")]
+            search = {"collections": ["${{inputs.collection}}"],
+                      "bbox": [west, south, east, north],
+                      "datetime": "${{inputs.year}}-01-01T00:00:00Z/${{inputs.year}}-12-31T23:59:59Z",
+                      "query": {"eo:cloud_cover": {"lt": float("${{inputs.max_cloud}}")},
+                                "grid:code": {"eq": "${{inputs.tile}}"}},
+                      "limit": 100}
+            request = urllib.request.Request("${{inputs.catalog_url}}", json.dumps(search).encode(),
+                                             {"Content-Type": "application/json"})
+            with urllib.request.urlopen(request, timeout=120) as response:
+                found = json.load(response)["features"]
+            if not found:
+                raise SystemExit(f"No scene of {search['datetime'][:4]} over {search['query']['grid:code']['eq']} "
+                                 f"is under ${{inputs.max_cloud}}% cloud")
+
+            # One scene per month: the one that reports the least cloud.
+            clearest = {}
+            for scene in found:
+                month = scene["properties"]["datetime"][:7]
+                cloud = scene["properties"]["eo:cloud_cover"]
+                if month not in clearest or cloud < clearest[month]["cloud"]:
+                    clearest[month] = {"month": month, "id": scene["id"],
+                                       "date": scene["properties"]["datetime"][:10], "cloud": cloud,
+                                       "green": scene["assets"]["green"]["href"],
+                                       "nir": scene["assets"]["nir"]["href"],
+                                       "scl": scene["assets"]["scl"]["href"]}
+
+            os.makedirs(f"{storage}/scenes", exist_ok=True)
+            for month, scene in sorted(clearest.items()):
+                with open(f"{storage}/scenes/{month}.json", "w") as file:
+                    json.dump(scene, file)
+                print(f"{month}: {scene['id']} on {scene['date']}, {scene['cloud']:.1f}% cloud")
+            print(f"{len(found)} scenes in all, {len(clearest)} months covered")
+            with open(os.environ["WORKFLOW_ENV"], "a") as exports:
+                exports.write(f"MONTHS={json.dumps(sorted(clearest))}\n")
+
+      each_month:
+        name: Measure each month
+        start_on:
+          - install
+          - find_scenes
+        for_each:
+          items: ${{env.MONTHS}}
+          block: measure_month
+
+      summarize:
+        name: Report the year
+        uses: swaleio/duckdb
+        start_on:
+          - each_month
+        args:
+          sql: |
+            CREATE TABLE measured AS
+              SELECT * FROM read_json('${{env.WORKFLOW_STORAGE}}/water/*.jsonl',
+                                      columns = {'month': 'VARCHAR', 'date': 'DATE', 'scene': 'VARCHAR',
+                                                 'cloud_percent': 'DOUBLE', 'clear_percent': 'DOUBLE',
+                                                 'water_km2': 'DOUBLE', 'pixels': 'BIGINT'});
+            COPY (SELECT * FROM measured ORDER BY month) TO '${{env.WORKFLOW_STORAGE}}/water-area.parquet' (FORMAT parquet);
+            SELECT month, date, water_km2, clear_percent, cloud_percent, scene
+              FROM measured ORDER BY month;
+            SELECT count(*) AS months,
+                   round(min(water_km2), 2) AS smallest,
+                   round(max(water_km2), 2) AS largest,
+                   round(max(water_km2) - min(water_km2), 2) AS difference,
+                   round(100.0 * (max(water_km2) - min(water_km2)) / nullif(max(water_km2), 0), 1) AS percent_of_the_largest
+              FROM measured;
+
+      publish:
+        name: Upload when asked
+        start_on:
+          - summarize
+        if:
+          condition: ${{inputs.hub_repo}}
+          true: upload
+
+  measure_month:
+    tasks:
+      measure:
+        name: Measure the water
+        uses: swaleio/python-3-13
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            month = "${{tasks.each_month.for_each.item}}"
+            for folder in ("water", "maps"):
+                os.makedirs(f"{storage}/{folder}", exist_ok=True)
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/measure-water-area/measure_water.py",
+                            "--scene", f"{storage}/scenes/{month}.json",
+                            "--bounds", "${{inputs.bounds}}",
+                            "--threshold", "${{inputs.threshold}}",
+                            "--map", f"{storage}/maps/{month}.png",
+                            "--output", f"{storage}/water/{month}.jsonl"],
+                           env={**os.environ, "PYTHONPATH": f"{storage}/packages"}, check=True)
+
+  upload:
+    tasks:
+      upload_measurements:
+        name: Upload to the Hugging Face Hub
+        uses: swaleio/hf-upload
+        args:
+          repo: ${{inputs.hub_repo}}
+          repo_type: dataset
+          source: ${{env.WORKFLOW_STORAGE}}/water-area.parquet
+          path_in_repo: data/train.parquet
+          token: ${{secrets.hf_token}}

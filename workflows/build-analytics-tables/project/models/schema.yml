@@ -1,0 +1,51 @@
+version: 2
+
+models:
+  - name: stg_orders
+    description: Every order, one row each.
+    columns:
+      - name: order_id
+        tests: [unique, not_null]
+      - name: status
+        tests:
+          - accepted_values:
+              arguments:
+                values: ["placed", "shipped", "completed", "return_pending", "returned"]
+
+  - name: stg_payments
+    description: Every payment, with its amount in whole currency.
+    columns:
+      - name: payment_id
+        tests: [unique, not_null]
+      - name: payment_method
+        tests:
+          - accepted_values:
+              arguments:
+                values: ["credit_card", "coupon", "bank_transfer", "gift_card"]
+
+  - name: stg_customers
+    description: Every customer, one row each.
+    columns:
+      - name: customer_id
+        tests: [unique, not_null]
+
+  - name: orders
+    description: Orders with what was paid for them.
+    columns:
+      - name: order_id
+        tests: [unique, not_null]
+      - name: customer_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_customers')
+                field: customer_id
+
+  - name: customers
+    description: Customers with how much they have ordered.
+    columns:
+      - name: customer_id
+        tests: [unique, not_null]
+      - name: lifetime_value
+        tests: [not_null]

@@ -1,0 +1,201 @@
+name: Fine-tune a speech model for one language
+description: Transcribes held-out clips with a speech model, fine-tunes it on one language, transcribes them again, and compares the word error rate of the two.
+compute_type: cpu-4
+
+inputs:
+  model:
+    description: Hugging Face repo id of the speech recognition model.
+    default: openai/whisper-small
+  dataset:
+    description: Parquet file or glob of the training clips, as a DuckDB path, with an audio column and its text.
+    default: hf://datasets/google/fleurs@refs%2Fconvert%2Fparquet/nl_nl/train/0000.parquet
+  eval_dataset:
+    description: Parquet file or glob of the held-out clips, which the model never trains on.
+    default: hf://datasets/google/fleurs@refs%2Fconvert%2Fparquet/nl_nl/test/0000.parquet
+  language:
+    description: Language of the clips, as the model names it.
+    default: dutch
+  audio_column:
+    description: Column holding the clips, as a struct with the WAV bytes.
+    default: audio
+  text_column:
+    description: Column holding what is said.
+    default: transcription
+  train_clips:
+    description: Clips to train on.
+    default: "2000"
+  eval_clips:
+    description: Held-out clips to measure on.
+    default: "350"
+  steps:
+    description: Training steps.
+    default: "500"
+  batch_size:
+    description: Clips per training step.
+    default: "8"
+  learning_rate:
+    description: Learning rate.
+    default: "1e-5"
+  examples_ref:
+    description: Branch, tag or full commit SHA of swaleio/examples whose scripts run.
+    default: main
+  hub_repo:
+    description: Hugging Face model repo to upload the fine-tuned model to, as namespace/name. Leave empty to keep it on the workspace only.
+    default: ""
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch_scripts:
+        name: Fetch the example scripts
+        uses: swaleio/git-clone
+        args:
+          repository_url: https://github.com/swaleio/examples.git
+          revision: ${{inputs.examples_ref}}
+          dest: ${{env.WORKFLOW_STORAGE}}/examples
+
+      fetch_model:
+        name: Fetch the model
+        uses: swaleio/hf-download
+        args:
+          repo: ${{inputs.model}}
+          dest: ${{env.WORKFLOW_STORAGE}}/model
+          token: ${{secrets.hf_token}}
+
+      prepare:
+        name: Take the clips
+        uses: swaleio/duckdb
+        args:
+          sql: |
+            -- Each clip gets its own number, since a dataset can hold several recordings of one sentence under one id.
+            COPY (
+              SELECT row_number() OVER () - 1 AS clip, audio, transcription
+              FROM (SELECT "${{inputs.audio_column}}" AS audio, "${{inputs.text_column}}" AS transcription
+                    FROM '${{inputs.dataset}}' LIMIT ${{inputs.train_clips}})
+            ) TO '${{env.WORKFLOW_STORAGE}}/train.parquet' (FORMAT parquet);
+            COPY (
+              SELECT row_number() OVER () - 1 AS clip, audio, transcription
+              FROM (SELECT "${{inputs.audio_column}}" AS audio, "${{inputs.text_column}}" AS transcription
+                    FROM '${{inputs.eval_dataset}}' LIMIT ${{inputs.eval_clips}})
+            ) TO '${{env.WORKFLOW_STORAGE}}/eval.parquet' (FORMAT parquet);
+            SELECT 'training' AS split, count(*) AS clips,
+                   round(sum(octet_length(audio.bytes)) / 1e6, 1) AS megabytes,
+                   round(avg(length(string_split(transcription, ' '))), 1) AS mean_words
+              FROM '${{env.WORKFLOW_STORAGE}}/train.parquet'
+            UNION ALL
+            SELECT 'held out', count(*),
+                   round(sum(octet_length(audio.bytes)) / 1e6, 1),
+                   round(avg(length(string_split(transcription, ' '))), 1)
+              FROM '${{env.WORKFLOW_STORAGE}}/eval.parquet';
+
+      transcribe_before:
+        name: Transcribe before training
+        uses: swaleio/transformers
+        compute_type: a100-1
+        start_on:
+          - fetch_scripts
+          - fetch_model
+          - prepare
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/fine-tune-speech-model/transcribe.py",
+                            "--model", f"{storage}/model", "--clips", f"{storage}/eval.parquet",
+                            "--language", "${{inputs.language}}",
+                            "--output", f"{storage}/before.jsonl"], check=True)
+
+      train:
+        name: Fine-tune
+        uses: swaleio/transformers
+        compute_type: a100-1
+        start_on:
+          - fetch_scripts
+          - fetch_model
+          - prepare
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/fine-tune-speech-model/train.py",
+                            "--model", f"{storage}/model", "--train", f"{storage}/train.parquet",
+                            "--language", "${{inputs.language}}", "--steps", "${{inputs.steps}}",
+                            "--batch-size", "${{inputs.batch_size}}",
+                            "--learning-rate", "${{inputs.learning_rate}}",
+                            "--output", f"{storage}/fine-tuned"], check=True)
+
+      transcribe_after:
+        name: Transcribe after training
+        uses: swaleio/transformers
+        compute_type: a100-1
+        start_on:
+          - train
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/fine-tune-speech-model/transcribe.py",
+                            "--model", f"{storage}/fine-tuned", "--clips", f"{storage}/eval.parquet",
+                            "--language", "${{inputs.language}}",
+                            "--output", f"{storage}/after.jsonl"], check=True)
+
+      score:
+        name: Count the mistakes
+        uses: swaleio/python-3-13
+        start_on:
+          - transcribe_before
+          - transcribe_after
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/fine-tune-speech-model/score.py",
+                            "--transcripts", f"before={storage}/before.jsonl", f"after={storage}/after.jsonl",
+                            "--output", f"{storage}/scored.jsonl"], check=True)
+
+      compare:
+        name: Compare the two
+        uses: swaleio/duckdb
+        start_on:
+          - score
+        args:
+          sql: |
+            CREATE TABLE scored AS
+              SELECT * FROM read_json('${{env.WORKFLOW_STORAGE}}/scored.jsonl',
+                                      columns = {'clip': 'BIGINT', 'words': 'BIGINT', 'reference': 'VARCHAR',
+                                                 'before_edits': 'BIGINT', 'before_transcript': 'VARCHAR',
+                                                 'after_edits': 'BIGINT', 'after_transcript': 'VARCHAR'});
+            COPY (SELECT * FROM scored ORDER BY clip) TO '${{env.WORKFLOW_STORAGE}}/transcripts.parquet' (FORMAT parquet);
+            SELECT count(*) AS clips, sum(words) AS words,
+                   round(100.0 * sum(before_edits) / sum(words), 2) AS word_error_before,
+                   round(100.0 * sum(after_edits) / sum(words), 2) AS word_error_after,
+                   round(100.0 * (sum(before_edits) - sum(after_edits)) / nullif(sum(before_edits), 0), 1) AS percent_fewer_mistakes
+              FROM scored;
+            SELECT clip, words, before_edits, after_edits, reference, after_transcript
+              FROM scored ORDER BY before_edits - after_edits DESC LIMIT 3;
+            SELECT clip, words, before_edits, after_edits, reference, after_transcript
+              FROM scored ORDER BY after_edits - before_edits DESC LIMIT 3;
+
+      publish:
+        name: Upload when asked
+        start_on:
+          - compare
+        if:
+          condition: ${{inputs.hub_repo}}
+          true: upload
+
+  upload:
+    tasks:
+      upload_model:
+        name: Upload to the Hugging Face Hub
+        uses: swaleio/hf-upload
+        args:
+          repo: ${{inputs.hub_repo}}
+          source: ${{env.WORKFLOW_STORAGE}}/fine-tuned
+          token: ${{secrets.hf_token}}

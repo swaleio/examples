@@ -1,0 +1,197 @@
+name: Keep the best of several answers
+description: Samples several answers to each question, scores every one with a reward model, and measures what keeping the best-scored answer is worth.
+compute_type: cpu-4
+
+inputs:
+  model:
+    description: Hugging Face repo id of the chat model that answers.
+    default: Qwen/Qwen2.5-1.5B-Instruct
+  reward_model:
+    description: Hugging Face repo id of the reward model that scores the answers.
+    default: Skywork/Skywork-Reward-V2-Qwen3-1.7B
+  questions:
+    description: Parquet file or glob of the questions, as a DuckDB path.
+    default: hf://datasets/openai/gsm8k/main/test-00000-of-00001.parquet
+  question_column:
+    description: Column holding each question.
+    default: question
+  answer_column:
+    description: Column holding the worked answer, whose final number is the right one.
+    default: answer
+  limit:
+    description: Questions to answer.
+    default: "200"
+  samples:
+    description: Answers sampled per question.
+    default: "16"
+  keep:
+    description: How many of those answers each measurement looks at, as a JSON array.
+    default: '["1", "4", "16"]'
+  temperature:
+    description: Sampling temperature. Several answers to one question need some.
+    default: "0.8"
+  max_tokens:
+    description: Longest answer, in tokens.
+    default: "512"
+  examples_ref:
+    description: Branch, tag or full commit SHA of swaleio/examples whose scripts run.
+    default: main
+  hub_repo:
+    description: Hugging Face dataset repo to upload the scored answers to, as namespace/name. Leave empty to keep them on the workspace only.
+    default: ""
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch_scripts:
+        name: Fetch the example scripts
+        uses: swaleio/git-clone
+        args:
+          repository_url: https://github.com/swaleio/examples.git
+          revision: ${{inputs.examples_ref}}
+          dest: ${{env.WORKFLOW_STORAGE}}/examples
+
+      fetch_model:
+        name: Fetch the chat model
+        uses: swaleio/hf-download
+        args:
+          repo: ${{inputs.model}}
+          dest: ${{env.WORKFLOW_STORAGE}}/model
+          token: ${{secrets.hf_token}}
+
+      fetch_reward_model:
+        name: Fetch the reward model
+        uses: swaleio/hf-download
+        args:
+          repo: ${{inputs.reward_model}}
+          dest: ${{env.WORKFLOW_STORAGE}}/reward-model
+          token: ${{secrets.hf_token}}
+
+      prepare:
+        name: Write the questions and the requests
+        uses: swaleio/duckdb
+        args:
+          sql: |
+            CREATE TABLE asked AS
+              SELECT 'q-' || lpad((row_number() OVER () - 1)::VARCHAR, 5, '0') AS question_id,
+                     "${{inputs.question_column}}" AS question,
+                     -- The last number of a worked answer is its result, however the answer marks it.
+                     replace(regexp_extract_all("${{inputs.answer_column}}", '-?[0-9][0-9,]*(?:\.[0-9]+)?')[-1], ',', '') AS right_answer
+              FROM (SELECT * FROM '${{inputs.questions}}' LIMIT ${{inputs.limit}});
+            COPY asked TO '${{env.WORKFLOW_STORAGE}}/questions.parquet' (FORMAT parquet);
+            COPY (
+              SELECT question_id AS custom_id, 'POST' AS method, '/v1/chat/completions' AS url,
+                     {'model': '${{env.WORKFLOW_STORAGE}}/model',
+                      'messages': [{'role': 'user', 'content':
+                        question || chr(10) || chr(10)
+                        || 'Work it out step by step, and end with the final answer as a number.'}],
+                      'n': ${{inputs.samples}},
+                      'temperature': ${{inputs.temperature}},
+                      'max_tokens': ${{inputs.max_tokens}},
+                      'chat_template_kwargs': {'enable_thinking': false}} AS body
+              FROM asked ORDER BY question_id
+            ) TO '${{env.WORKFLOW_STORAGE}}/requests.jsonl' (FORMAT json);
+            SELECT count(*) AS questions, ${{inputs.samples}} AS answers_each,
+                   count(*) * ${{inputs.samples}} AS answers_in_all FROM asked;
+
+      answer:
+        name: Answer every question several times
+        uses: swaleio/vllm-batch
+        compute_type: a100-1
+        start_on:
+          - fetch_model
+          - prepare
+        args:
+          model: ${{env.WORKFLOW_STORAGE}}/model
+          input_file: ${{env.WORKFLOW_STORAGE}}/requests.jsonl
+          output_file: ${{env.WORKFLOW_STORAGE}}/answers.jsonl
+
+      score:
+        name: Score every answer
+        uses: swaleio/transformers
+        compute_type: a100-1
+        start_on:
+          - fetch_scripts
+          - fetch_reward_model
+          - answer
+        args:
+          script: |
+            import os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/best-of-n-answers/score_answers.py",
+                            "--model", f"{storage}/reward-model",
+                            "--questions", f"{storage}/questions.parquet",
+                            "--answers", f"{storage}/answers.jsonl",
+                            "--output", f"{storage}/scored.jsonl"], check=True)
+
+      measure:
+        name: Measure what keeping the best is worth
+        uses: swaleio/duckdb
+        start_on:
+          - score
+        args:
+          sql: |
+            CREATE TABLE scored AS
+              SELECT s.question_id, s.sample, s.answer, s.reward, q.right_answer,
+                     -- The same rule reads each sampled answer, so it works however the model marks its result.
+                     coalesce(replace(regexp_extract_all(s.answer, '-?[0-9][0-9,]*(?:\.[0-9]+)?')[-1], ',', ''), '') AS given
+              FROM read_json('${{env.WORKFLOW_STORAGE}}/scored.jsonl',
+                             columns = {'question_id': 'VARCHAR', 'sample': 'BIGINT',
+                                        'answer': 'VARCHAR', 'reward': 'DOUBLE'}) s
+              JOIN '${{env.WORKFLOW_STORAGE}}/questions.parquet' q USING (question_id);
+            CREATE TABLE judged AS
+              SELECT *, given <> '' AND try_cast(given AS DOUBLE) IS NOT DISTINCT FROM try_cast(right_answer AS DOUBLE) AS correct
+              FROM scored;
+            COPY (SELECT * FROM judged ORDER BY question_id, sample)
+              TO '${{env.WORKFLOW_STORAGE}}/answers.parquet' (FORMAT parquet);
+            CREATE TABLE kept AS
+              SELECT k.keep, j.question_id, j.sample, j.answer, j.reward, j.given, j.correct
+              FROM judged j
+              JOIN (SELECT unnest($$${{inputs.keep}}$$::JSON::BIGINT[]) AS keep) k ON j.sample < k.keep;
+            -- Three ways to end with one answer: take the first, take the most common
+            -- final number, or take the one the reward model scored highest.
+            CREATE TABLE ways AS
+              SELECT keep, question_id,
+                     max(correct) FILTER (sample = 0) AS first_answer,
+                     (SELECT any_value(v.correct) FROM (
+                        SELECT given, count(*) AS votes, max(correct::INT) AS correct
+                        FROM kept AS inner_kept
+                        WHERE inner_kept.question_id = kept.question_id AND inner_kept.keep = kept.keep
+                          AND given <> ''
+                        GROUP BY given ORDER BY votes DESC, given LIMIT 1) AS v) AS by_vote,
+                     arg_max(correct, reward) AS by_reward
+              FROM kept GROUP BY keep, question_id;
+            SELECT keep AS answers_looked_at,
+                   round(100.0 * avg(first_answer::INT), 1) AS first_answer_correct,
+                   round(100.0 * avg(coalesce(by_vote, 0)), 1) AS most_common_correct,
+                   round(100.0 * avg(by_reward::INT), 1) AS best_scored_correct
+              FROM ways GROUP BY keep ORDER BY keep;
+            SELECT count(DISTINCT question_id) AS questions, count(*) AS answers,
+                   round(100.0 * avg((given = '')::INT), 1) AS percent_with_no_final_number,
+                   round(avg(reward), 3) AS mean_reward,
+                   round(avg(reward) FILTER (correct), 3) AS mean_reward_when_correct,
+                   round(avg(reward) FILTER (NOT correct), 3) AS mean_reward_when_wrong
+              FROM judged;
+
+      publish:
+        name: Upload when asked
+        start_on:
+          - measure
+        if:
+          condition: ${{inputs.hub_repo}}
+          true: upload
+
+  upload:
+    tasks:
+      upload_answers:
+        name: Upload to the Hugging Face Hub
+        uses: swaleio/hf-upload
+        args:
+          repo: ${{inputs.hub_repo}}
+          repo_type: dataset
+          source: ${{env.WORKFLOW_STORAGE}}/answers.parquet
+          path_in_repo: data/train.parquet
+          token: ${{secrets.hf_token}}

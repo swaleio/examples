@@ -1,0 +1,267 @@
+name: Cut a video into a searchable clip dataset
+description: Cuts a video at its scene changes, describes every clip with a vision-language model, embeds them, and answers a text query with the closest clips.
+compute_type: cpu-4
+
+inputs:
+  video_url:
+    description: URL or workspace path of the video; anything FFmpeg reads.
+    default: https://download.blender.org/durian/trailer/sintel_trailer-480p.mp4
+  seconds:
+    description: Seconds taken from the start of the video. Zero takes all of it.
+    default: "0"
+  scene_threshold:
+    description: How much a frame must differ from the one before it to start a new clip, from 0 to 1.
+    default: "0.3"
+  min_seconds:
+    description: Shortest clip to keep; shorter cuts are folded into the clip before them.
+    default: "1.5"
+  describer:
+    description: Hugging Face repo id of the vision-language model that describes the clips.
+    default: Qwen/Qwen3-VL-2B-Instruct
+  embedder:
+    description: Hugging Face repo id of the model that embeds pictures and sentences together.
+    default: google/siglip2-base-patch16-224
+  queries:
+    description: Sentences to search the clips with, as a JSON array.
+    default: '["a dragon in flight", "a person fighting with a staff", "a quiet shot of a landscape"]'
+  examples_ref:
+    description: Branch, tag or full commit SHA of swaleio/examples whose scripts run.
+    default: main
+  hub_repo:
+    description: Hugging Face dataset repo to upload the clip dataset to, as namespace/name. Leave empty to keep it on the workspace only.
+    default: ""
+
+entry_point: main
+
+blocks:
+  main:
+    tasks:
+      fetch_scripts:
+        name: Fetch the example scripts
+        uses: swaleio/git-clone
+        args:
+          repository_url: https://github.com/swaleio/examples.git
+          revision: ${{inputs.examples_ref}}
+          dest: ${{env.WORKFLOW_STORAGE}}/examples
+
+      fetch_describer:
+        name: Fetch the describer
+        uses: swaleio/hf-download
+        args:
+          repo: ${{inputs.describer}}
+          dest: ${{env.WORKFLOW_STORAGE}}/describer
+          token: ${{secrets.hf_token}}
+
+      fetch_embedder:
+        name: Fetch the embedder
+        uses: swaleio/hf-download
+        args:
+          repo: ${{inputs.embedder}}
+          dest: ${{env.WORKFLOW_STORAGE}}/embedder
+          token: ${{secrets.hf_token}}
+
+      find_scenes:
+        name: Fetch the video and find its scene changes
+        uses: swaleio/ffmpeg
+        args:
+          script: |
+            set -euo pipefail
+            mkdir -p "$WORKFLOW_STORAGE/video"
+            source="$WORKFLOW_STORAGE/video/source.mp4"
+            if [ "${{inputs.seconds}}" -gt 0 ]; then
+              ffmpeg -hide_banner -loglevel error -y -i "${{inputs.video_url}}" -t ${{inputs.seconds}} \
+                -map 0:v:0 -map 0:a:0? -c copy "$source"
+            else
+              ffmpeg -hide_banner -loglevel error -y -i "${{inputs.video_url}}" \
+                -map 0:v:0 -map 0:a:0? -c copy "$source"
+            fi
+            ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1 "$source"
+            # Every frame that differs enough from the one before it starts a new scene.
+            ffprobe -v error -f lavfi -i "movie=$source,select=gt(scene\,${{inputs.scene_threshold}})" \
+              -show_entries frame=pts_time -of csv=p=0 \
+              | tr -d ',' > "$WORKFLOW_STORAGE/video/scene-changes.txt"
+            echo "Scene changes found: $(wc -l < "$WORKFLOW_STORAGE/video/scene-changes.txt")"
+
+      plan_clips:
+        name: Turn the scene changes into clips
+        uses: swaleio/python-3-13
+        start_on:
+          - find_scenes
+        args:
+          script: |
+            import json, os
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            shortest = float("${{inputs.min_seconds}}")
+
+            with open(f"{storage}/video/scene-changes.txt") as file:
+                cuts = [float(line) for line in file if line.strip()]
+            print(f"{len(cuts)} scene changes")
+
+            # A clip runs from one scene change to the next; a cut that comes too soon
+            # after the last one is left out, so no clip is shorter than min_seconds.
+            starts = [0.0]
+            for cut in cuts:
+                if cut - starts[-1] >= shortest:
+                    starts.append(cut)
+            clips = [{"clip": f"{number:03d}", "start": round(start, 3),
+                      "seconds": round((starts[number + 1] - start) if number + 1 < len(starts) else 0.0, 3)}
+                     for number, start in enumerate(starts)]
+            with open(f"{storage}/clips.jsonl", "w") as file:
+                for clip in clips:
+                    file.write(json.dumps(clip) + "\n")
+            for clip in clips:
+                print(f"{clip['clip']}: from {clip['start']}s for {clip['seconds'] or 'the rest'}")
+            with open(os.environ["WORKFLOW_ENV"], "a") as exports:
+                exports.write(f"CLIPS={json.dumps([clip['clip'] for clip in clips])}\n")
+
+      each_clip:
+        name: Cut each clip
+        start_on:
+          - plan_clips
+        for_each:
+          items: ${{env.CLIPS}}
+          block: cut_clip
+
+      describe_requests:
+        name: Write one request per clip
+        uses: swaleio/duckdb
+        start_on:
+          - each_clip
+        args:
+          sql: |
+            CREATE TABLE clips AS
+              SELECT c.clip, c.start, c.seconds, f.content AS picture
+              FROM read_json('${{env.WORKFLOW_STORAGE}}/clips.jsonl',
+                             columns = {'clip': 'VARCHAR', 'start': 'DOUBLE', 'seconds': 'DOUBLE'}) c
+              JOIN read_blob('${{env.WORKFLOW_STORAGE}}/frames/*.jpg') f
+                ON parse_filename(f.filename, true) = c.clip;
+            COPY (SELECT clip, start, seconds FROM clips ORDER BY clip)
+              TO '${{env.WORKFLOW_STORAGE}}/clip-times.parquet' (FORMAT parquet);
+            COPY (
+              SELECT clip AS custom_id, 'POST' AS method, '/v1/chat/completions' AS url,
+                     {'model': '${{env.WORKFLOW_STORAGE}}/describer',
+                      'messages': [{'role': 'user', 'content': [
+                        {'type': 'image_url', 'image_url': {'url': 'data:image/jpeg;base64,' || base64(picture)}},
+                        {'type': 'text', 'text': 'This is one frame from a video clip. Give it a short title, '
+                                                 || 'one sentence describing what is in it, and three to six tags.'}]}],
+                      'max_tokens': 300, 'temperature': 0,
+                      'structured_outputs': {'json': {
+                        'type': 'object',
+                        'properties': {'title': {'type': 'string'},
+                                       'description': {'type': 'string'},
+                                       'tags': {'type': 'array', 'minItems': 3, 'maxItems': 6,
+                                                'items': {'type': 'string'}}},
+                        'required': ['title', 'description', 'tags']}}} AS body
+              FROM clips ORDER BY clip
+            ) TO '${{env.WORKFLOW_STORAGE}}/requests.jsonl' (FORMAT json);
+            SELECT count(*) AS clips, round(sum(seconds), 1) AS seconds_in_clips FROM clips;
+
+      describe:
+        name: Describe the clips
+        uses: swaleio/vllm-batch
+        compute_type: a100-1
+        start_on:
+          - fetch_describer
+          - describe_requests
+        args:
+          model: ${{env.WORKFLOW_STORAGE}}/describer
+          input_file: ${{env.WORKFLOW_STORAGE}}/requests.jsonl
+          output_file: ${{env.WORKFLOW_STORAGE}}/descriptions.jsonl
+
+      embed:
+        name: Embed the clips and the queries
+        uses: swaleio/transformers
+        compute_type: a100-1
+        start_on:
+          - fetch_scripts
+          - fetch_embedder
+          - each_clip
+        args:
+          script: |
+            import json, os, subprocess, sys
+
+            storage = os.environ["WORKFLOW_STORAGE"]
+            queries = json.loads("""${{inputs.queries}}""")
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/video-clip-dataset/embed_clips.py",
+                            "--model", f"{storage}/embedder", "--frames", f"{storage}/frames",
+                            "--output", f"{storage}/embeddings.jsonl", "--queries", *queries], check=True)
+
+      search:
+        name: Build the dataset and answer the queries
+        uses: swaleio/duckdb
+        start_on:
+          - describe
+          - embed
+        args:
+          sql: |
+            CREATE TABLE vectors AS
+              SELECT kind, name, embedding::FLOAT[] AS embedding
+              FROM read_json('${{env.WORKFLOW_STORAGE}}/embeddings.jsonl',
+                             columns = {'kind': 'VARCHAR', 'name': 'VARCHAR', 'embedding': 'DOUBLE[]'});
+            CREATE TABLE described AS
+              SELECT r.custom_id AS clip,
+                     json_extract_string(r.response.body.choices[1].message.content, '$.title') AS title,
+                     json_extract_string(r.response.body.choices[1].message.content, '$.description') AS description,
+                     json_extract(r.response.body.choices[1].message.content, '$.tags')::VARCHAR[] AS tags
+              FROM read_json('${{env.WORKFLOW_STORAGE}}/descriptions.jsonl') r;
+            CREATE TABLE dataset AS
+              SELECT t.clip, t.start, t.seconds, d.title, d.description, d.tags, v.embedding
+              FROM '${{env.WORKFLOW_STORAGE}}/clip-times.parquet' t
+              JOIN described d USING (clip)
+              JOIN (SELECT name AS clip, embedding FROM vectors WHERE kind = 'clip') v USING (clip);
+            COPY (SELECT * FROM dataset ORDER BY clip) TO '${{env.WORKFLOW_STORAGE}}/clips.parquet' (FORMAT parquet);
+            SELECT clip, start, seconds, title, tags FROM dataset ORDER BY clip;
+            -- Every query against every clip, closest first.
+            SELECT q.name AS query, d.clip, d.title,
+                   round(list_cosine_similarity(q.embedding, d.embedding), 3) AS closeness
+              FROM (SELECT name, embedding FROM vectors WHERE kind = 'query') q, dataset d
+              QUALIFY row_number() OVER (PARTITION BY q.name ORDER BY closeness DESC) <= 3
+              ORDER BY query, closeness DESC;
+
+      publish:
+        name: Upload when asked
+        start_on:
+          - search
+        if:
+          condition: ${{inputs.hub_repo}}
+          true: upload
+
+  cut_clip:
+    tasks:
+      cut:
+        name: Cut the clip and take a frame
+        uses: swaleio/ffmpeg
+        args:
+          script: |
+            set -euo pipefail
+            clip="${{tasks.each_clip.for_each.item}}"
+            mkdir -p "$WORKFLOW_STORAGE/clips" "$WORKFLOW_STORAGE/frames"
+            start=$(grep "\"clip\": \"$clip\"" "$WORKFLOW_STORAGE/clips.jsonl" | sed 's/.*"start": \([0-9.]*\).*/\1/')
+            seconds=$(grep "\"clip\": \"$clip\"" "$WORKFLOW_STORAGE/clips.jsonl" | sed 's/.*"seconds": \([0-9.]*\).*/\1/')
+            source="$WORKFLOW_STORAGE/video/source.mp4"
+            if [ "$seconds" = "0.0" ]; then
+              ffmpeg -hide_banner -loglevel error -y -ss "$start" -i "$source" \
+                -c:v libx264 -crf 20 -pix_fmt yuv420p -c:a aac "$WORKFLOW_STORAGE/clips/$clip.mp4"
+            else
+              ffmpeg -hide_banner -loglevel error -y -ss "$start" -t "$seconds" -i "$source" \
+                -c:v libx264 -crf 20 -pix_fmt yuv420p -c:a aac "$WORKFLOW_STORAGE/clips/$clip.mp4"
+            fi
+            # One frame from the middle of the clip stands for it.
+            middle=$(awk -v s="$seconds" 'BEGIN { printf "%.3f", (s > 0 ? s / 2 : 0) }')
+            ffmpeg -hide_banner -loglevel error -y -ss "$middle" -i "$WORKFLOW_STORAGE/clips/$clip.mp4" \
+              -frames:v 1 -q:v 3 "$WORKFLOW_STORAGE/frames/$clip.jpg"
+            ffprobe -hide_banner -loglevel error -show_entries format=duration -of default=noprint_wrappers=1 \
+              "$WORKFLOW_STORAGE/clips/$clip.mp4"
+
+  upload:
+    tasks:
+      upload_dataset:
+        name: Upload to the Hugging Face Hub
+        uses: swaleio/hf-upload
+        args:
+          repo: ${{inputs.hub_repo}}
+          repo_type: dataset
+          source: ${{env.WORKFLOW_STORAGE}}/clips.parquet
+          path_in_repo: data/train.parquet
+          token: ${{secrets.hf_token}}

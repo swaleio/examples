@@ -8,7 +8,7 @@ inputs:
     default: Qwen/Qwen3-VL-2B-Instruct
   images:
     description: Parquet file or glob with a Hugging Face Image column, as a DuckDB path.
-    default: hf://datasets/keremberke/construction-safety-object-detection@~parquet/full/test/*.parquet
+    default: hf://datasets/keremberke/construction-safety-object-detection@refs%2Fconvert%2Fparquet/full/test/*.parquet
   objects:
     description: What to find, as the model should read it.
     default: person, hardhat, safety vest

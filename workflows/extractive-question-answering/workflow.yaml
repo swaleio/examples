@@ -8,7 +8,7 @@ inputs:
     default: distilbert/distilbert-base-cased-distilled-squad
   data:
     description: Parquet file or glob of questions in SQuAD form (id, question, context, answers), as a DuckDB path.
-    default: hf://datasets/deepset/covid_qa_deepset@~parquet/covid_qa_deepset/train/*.parquet
+    default: hf://datasets/deepset/covid_qa_deepset@refs%2Fconvert%2Fparquet/covid_qa_deepset/train/*.parquet
   eval_every:
     description: One document in this many is held out for evaluation, with all its questions.
     default: "10"

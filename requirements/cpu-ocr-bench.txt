@@ -1,0 +1,6 @@
+# What the OCR benchmark steps install into the python-3-13 task, with their
+# dependencies. olmocr's own scorer needs NumPy, which its metadata leaves out.
+olmocr[bench]==0.4.27
+numpy==2.5.5
+pypdfium2==5.15.2
+pillow==13.0.0
