@@ -88,7 +88,7 @@ blocks:
             storage = os.environ["WORKFLOW_STORAGE"]
             examples = f"{storage}/examples"
             subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
-                            "-r", f"{examples}/requirements/cpu-tokenize.txt"], check=True)
+                            "-r", f"{examples}/workflows/summarization/requirements.txt"], check=True)
             subprocess.run([sys.executable, f"{examples}/workflows/summarization/preprocess.py",
                             "--model", f"{storage}/base-model", "--prefix", "${{inputs.prefix}}",
                             "--source-max-length", "512", "--target-max-length", "128",
@@ -140,9 +140,9 @@ blocks:
             storage = os.environ["WORKFLOW_STORAGE"]
             examples = f"{storage}/examples"
             subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
-                            "-r", f"{examples}/requirements/cpu-score-rouge.txt"], check=True)
+                            "-r", f"{examples}/workflows/summarization/requirements-score.txt"], check=True)
             subprocess.run([sys.executable, f"{examples}/workflows/summarization/score.py",
-                            "--predictions", f"{storage}/predictions.parquet", "--metric", "rouge",
+                            "--predictions", f"{storage}/predictions.parquet",
                             "--output", f"{storage}/metrics.json"],
                            env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
 

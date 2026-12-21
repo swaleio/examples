@@ -1,0 +1,4 @@
+# What the CPU image preprocessing steps install into the python-3-13 task.
+numpy==2.5.5
+pillow==13.0.0
+pyarrow==26.0.1

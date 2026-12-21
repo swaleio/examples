@@ -84,8 +84,8 @@ blocks:
             storage = os.environ["WORKFLOW_STORAGE"]
             examples = f"{storage}/examples"
             subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
-                            "-r", f"{examples}/requirements/cpu-tokenize.txt"], check=True)
-            subprocess.run([sys.executable, f"{examples}/workflows/summarization/preprocess.py",
+                            "-r", f"{examples}/workflows/translation/requirements.txt"], check=True)
+            subprocess.run([sys.executable, f"{examples}/workflows/translation/preprocess.py",
                             "--model", f"{storage}/base-model", "--prefix", "${{inputs.prefix}}",
                             "--source-max-length", "256", "--target-max-length", "256",
                             "--train", f"{storage}/train.parquet", "--eval", f"{storage}/eval.parquet",
@@ -103,7 +103,7 @@ blocks:
             import os, subprocess, sys
 
             storage = os.environ["WORKFLOW_STORAGE"]
-            subprocess.run([sys.executable, f"{storage}/examples/workflows/summarization/train.py",
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/translation/train.py",
                             "--model", f"{storage}/base-model", "--data", f"{storage}/tokenized",
                             "--epochs", "${{inputs.epochs}}", "--learning-rate", "2e-5",
                             "--output", f"{storage}/model"], check=True)
@@ -119,7 +119,7 @@ blocks:
             import os, subprocess, sys
 
             storage = os.environ["WORKFLOW_STORAGE"]
-            subprocess.run([sys.executable, f"{storage}/examples/workflows/summarization/generate.py",
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/translation/generate.py",
                             "--model", f"{storage}/model", "--eval", f"{storage}/eval.parquet",
                             "--prefix", "${{inputs.prefix}}", "--source-max-length", "256",
                             "--max-new-tokens", "256", "--output", f"{storage}/predictions.parquet"], check=True)
@@ -136,9 +136,9 @@ blocks:
             storage = os.environ["WORKFLOW_STORAGE"]
             examples = f"{storage}/examples"
             subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
-                            "-r", f"{examples}/requirements/cpu-score-bleu.txt"], check=True)
-            subprocess.run([sys.executable, f"{examples}/workflows/summarization/score.py",
-                            "--predictions", f"{storage}/predictions.parquet", "--metric", "bleu",
+                            "-r", f"{examples}/workflows/translation/requirements-score.txt"], check=True)
+            subprocess.run([sys.executable, f"{examples}/workflows/translation/score.py",
+                            "--predictions", f"{storage}/predictions.parquet",
                             "--output", f"{storage}/metrics.json"],
                            env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
 

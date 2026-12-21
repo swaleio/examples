@@ -57,7 +57,7 @@ blocks:
             # imports the packages from there instead of installing its own copy.
             storage = os.environ["WORKFLOW_STORAGE"]
             subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", f"{storage}/packages",
-                            "-r", f"{storage}/examples/requirements/cpu-gliner.txt"], check=True)
+                            "-r", f"{storage}/examples/workflows/entity-extraction/requirements.txt"], check=True)
 
       fetch_model:
         name: Fetch the model

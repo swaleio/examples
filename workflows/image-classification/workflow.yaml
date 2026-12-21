@@ -82,9 +82,9 @@ blocks:
             storage = os.environ["WORKFLOW_STORAGE"]
             examples = f"{storage}/examples"
             subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
-                            "-r", f"{examples}/requirements/cpu-images.txt"], check=True)
+                            "-r", f"{examples}/workflows/image-classification/requirements.txt"], check=True)
             subprocess.run([sys.executable, f"{examples}/workflows/image-classification/preprocess.py",
-                            "--model", f"{storage}/base-model", "--label-type", "int",
+                            "--model", f"{storage}/base-model",
                             "--train", f"{storage}/train.parquet", "--eval", f"{storage}/eval.parquet",
                             "--output", f"{storage}/prepared"],
                            env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)

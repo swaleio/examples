@@ -1,7 +1,6 @@
 """Tokenizes source and target texts for a sequence-to-sequence model, on a CPU.
 
-Used by the summarization and translation workflows. Writes the tokenized train
-and eval splits with datasets' save_to_disk.
+Writes the tokenized train and eval splits with datasets' save_to_disk.
 """
 
 import argparse

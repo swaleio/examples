@@ -19,8 +19,6 @@ separate tasks.
 **What stays one script:** the training loop, which holds the model, the
 optimizer and the batches together on one GPU.
 
-These scripts also serve the [translation](../translation) workflow.
-
 ## Inputs
 
 | Input | Default | Description |

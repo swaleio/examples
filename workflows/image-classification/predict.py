@@ -1,4 +1,4 @@
-"""Predicts a label, or a number, for every prepared eval image, on a GPU.
+"""Predicts a label for every prepared eval image, on a GPU.
 
 Writes the true and predicted values to Parquet; scoring them needs no GPU.
 """
@@ -28,10 +28,7 @@ def main():
         for start in range(0, len(rows), args.batch_size):
             pixels = torch.from_numpy(np.array(rows.pixels[start:start + args.batch_size])).cuda()
             logits = model(pixel_values=pixels).logits
-            if model.config.num_labels == 1:
-                predictions += logits[:, 0].float().tolist()
-            else:
-                predictions += logits.argmax(-1).tolist()
+            predictions += logits.argmax(-1).tolist()
     pq.write_table(pa.table({"label": rows.labels.tolist(), "prediction": predictions}), args.output)
     print(f"predicted {len(predictions)} images")
 

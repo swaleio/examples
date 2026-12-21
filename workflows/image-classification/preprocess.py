@@ -23,7 +23,6 @@ def main():
     p.add_argument("--model", required=True, help="Directory of the model, holding preprocessor_config.json")
     p.add_argument("--train", required=True, help="Parquet file with image (bytes) and label columns")
     p.add_argument("--eval", required=True, help="Parquet file with image (bytes) and label columns")
-    p.add_argument("--label-type", choices=["int", "float"], default="int")
     p.add_argument("--output", required=True, help="Directory the prepared splits are written under")
     args = p.parse_args()
 
@@ -53,7 +52,7 @@ def main():
                     array = np.asarray(image.resize((width, height), Image.BICUBIC), dtype=np.float32) / 255.0
                     pixels.write(((array.transpose(2, 0, 1) - mean) / std).astype(np.float32).tobytes())
                     labels.append(row["label"])
-        np.save(f"{directory}/labels.npy", np.array(labels, dtype=np.int64 if args.label_type == "int" else np.float32))
+        np.save(f"{directory}/labels.npy", np.array(labels, dtype=np.int64))
         with open(f"{directory}/shape.json", "w") as f:
             json.dump({"count": len(labels), "height": height, "width": width}, f)
         print(f"{name}: {len(labels)} images, {dropped} could not be decoded, {width}x{height}")

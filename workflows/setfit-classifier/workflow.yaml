@@ -83,9 +83,8 @@ blocks:
 
             storage = os.environ["WORKFLOW_STORAGE"]
             examples = f"{storage}/examples"
-            for requirements in ("gpu-sentence-transformers.txt", "gpu-setfit.txt"):
-                subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--no-deps", "--target", "/tmp/deps",
-                                "-r", f"{examples}/requirements/{requirements}"], check=True)
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--no-deps", "--target", "/tmp/deps",
+                            "-r", f"{examples}/workflows/setfit-classifier/requirements.txt"], check=True)
             subprocess.run([sys.executable, f"{examples}/workflows/setfit-classifier/train.py",
                             "--model", f"{storage}/base-model", "--train", f"{storage}/few-shot.parquet",
                             "--labels", "${{inputs.labels}}", "--output", f"{storage}/model"],
@@ -103,9 +102,8 @@ blocks:
 
             storage = os.environ["WORKFLOW_STORAGE"]
             examples = f"{storage}/examples"
-            for requirements in ("gpu-sentence-transformers.txt", "gpu-setfit.txt"):
-                subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--no-deps", "--target", "/tmp/deps",
-                                "-r", f"{examples}/requirements/{requirements}"], check=True)
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--no-deps", "--target", "/tmp/deps",
+                            "-r", f"{examples}/workflows/setfit-classifier/requirements.txt"], check=True)
             subprocess.run([sys.executable, f"{examples}/workflows/setfit-classifier/predict.py",
                             "--model", f"{storage}/model", "--eval", f"{storage}/eval.parquet",
                             "--output", f"{storage}/predictions.parquet"],

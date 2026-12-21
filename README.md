@@ -43,12 +43,14 @@ definitions and compute types.
 ## Layout
 
 ```
-workflows/<name>/workflow.yaml   the workflow
-workflows/<name>/README.md       what it does, its steps, inputs, outputs and licenses
-workflows/<name>/*.py            the scripts it runs, if any
-requirements/*.txt               the pinned packages scripts install
-tools/check_workflows.py         the check CI runs on every workflow
+workflows/<name>/workflow.yaml      the workflow
+workflows/<name>/README.md          what it does, its steps, inputs, outputs and licenses
+workflows/<name>/*.py               the scripts it runs, if any
+workflows/<name>/requirements*.txt  the pinned packages its scripts install, if any
+tools/check_workflows.py            the check CI runs on every workflow
 ```
+
+A workflow runs only what is in its own folder.
 
 ## Workflows
 

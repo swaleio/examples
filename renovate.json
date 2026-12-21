@@ -11,7 +11,7 @@
   ],
   "pip_requirements": {
     "managerFilePatterns": [
-      "/^requirements/[^/]+\\.txt$/",
+      "/^workflows/[^/]+/requirements[^/]*\\.txt$/",
       "/^tools/requirements\\.txt$/"
     ]
   },
@@ -29,7 +29,7 @@
     {
       "description": "The packages the example scripts install follow the task images they run on, and only running an example tests them; the check does not install them. Their updates are listed in the Dependency Dashboard, and a pull request opens only for one ticked there, which waits for review.",
       "matchFileNames": [
-        "requirements/**"
+        "workflows/*/requirements*.txt"
       ],
       "dependencyDashboardApproval": true,
       "groupName": null,

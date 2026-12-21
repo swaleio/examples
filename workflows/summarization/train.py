@@ -1,8 +1,7 @@
 """Fine-tunes a sequence-to-sequence model on tokenized splits, on a GPU.
 
-Used by the summarization and translation workflows. The training loop is the
-one step that stays a single script: it holds the model, the optimizer and the
-batches together on one GPU.
+The training loop is the one step that stays a single script: it holds the
+model, the optimizer and the batches together on one GPU.
 """
 
 import argparse

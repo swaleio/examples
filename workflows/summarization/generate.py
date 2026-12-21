@@ -1,7 +1,7 @@
 """Generates an output for every eval source with a sequence-to-sequence model, on a GPU.
 
-Used by the summarization and translation workflows. Writes each source, its
-reference and the generated text to Parquet; scoring them needs no GPU.
+Writes each source, its reference and the generated text to Parquet; scoring
+them needs no GPU.
 """
 
 import argparse
