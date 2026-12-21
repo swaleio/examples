@@ -32,8 +32,12 @@ def history(article, project, start, end, agent):
         if error.code == 404:
             return pd.DataFrame(columns=["timestamp", "target"])
         raise
-    return pd.DataFrame({"timestamp": [datetime.strptime(item["timestamp"], "%Y%m%d%H") for item in items],
-                         "target": [float(item["views"]) for item in items]})
+    if not items:
+        return pd.DataFrame(columns=["timestamp", "target"])
+    views = pd.Series({datetime.strptime(item["timestamp"], "%Y%m%d%H"): float(item["views"]) for item in items})
+    # Days nobody read the article are left out of the response, so they go back in as zero views.
+    views = views.reindex(pd.date_range(views.index.min(), end, freq="D"), fill_value=0.0)
+    return pd.DataFrame({"timestamp": views.index, "target": views.to_numpy()})
 
 
 def seasonal_forecast(values, horizon, period):
@@ -80,9 +84,9 @@ def main():
     known = observed.drop(held_out.index)
 
     pipeline = Chronos2Pipeline.from_pretrained(args.model, device_map="cpu")
-    backtest = pipeline.predict_df(known, prediction_length=args.horizon, quantile_levels=[0.5],
+    backtest = pipeline.predict_df(known, prediction_length=args.horizon, quantile_levels=[0.5], freq="D",
                                    id_column="id", timestamp_column="timestamp", target="target")
-    future = pipeline.predict_df(observed, prediction_length=args.horizon, quantile_levels=[0.5],
+    future = pipeline.predict_df(observed, prediction_length=args.horizon, quantile_levels=[0.5], freq="D",
                                  id_column="id", timestamp_column="timestamp", target="target")
 
     with open(args.output, "w") as output:
