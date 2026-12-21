@@ -92,7 +92,7 @@ blocks:
             storage = os.environ["WORKFLOW_STORAGE"]
             examples = f"{storage}/examples"
             subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
-                            "-r", f"{examples}/requirements/cpu-tabular.txt"], check=True)
+                            "-r", f"{examples}/workflows/keep-the-best-model/requirements.txt"], check=True)
             subprocess.run([sys.executable, f"{examples}/workflows/keep-the-best-model/compare.py",
                             "--candidates", f"{storage}/candidates", "--saved", f"{storage}/saved",
                             "--test", f"{storage}/test.parquet", "--metric", "${{inputs.metric}}",
@@ -119,7 +119,7 @@ blocks:
             storage = os.environ["WORKFLOW_STORAGE"]
             examples = f"{storage}/examples"
             subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
-                            "-r", f"{examples}/requirements/cpu-tabular.txt"], check=True)
+                            "-r", f"{examples}/workflows/keep-the-best-model/requirements.txt"], check=True)
             subprocess.run([sys.executable, f"{examples}/workflows/keep-the-best-model/train_candidate.py",
                             "--train", f"{storage}/train.parquet", "--test", f"{storage}/test.parquet",
                             "--target", "${{inputs.target}}",

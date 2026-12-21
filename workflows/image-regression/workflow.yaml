@@ -80,9 +80,9 @@ blocks:
             storage = os.environ["WORKFLOW_STORAGE"]
             examples = f"{storage}/examples"
             subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
-                            "-r", f"{examples}/requirements/cpu-images.txt"], check=True)
-            subprocess.run([sys.executable, f"{examples}/workflows/image-classification/preprocess.py",
-                            "--model", f"{storage}/base-model", "--label-type", "float",
+                            "-r", f"{examples}/workflows/image-regression/requirements.txt"], check=True)
+            subprocess.run([sys.executable, f"{examples}/workflows/image-regression/preprocess.py",
+                            "--model", f"{storage}/base-model",
                             "--train", f"{storage}/train.parquet", "--eval", f"{storage}/eval.parquet",
                             "--output", f"{storage}/prepared"],
                            env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
@@ -98,9 +98,9 @@ blocks:
             import os, subprocess, sys
 
             storage = os.environ["WORKFLOW_STORAGE"]
-            subprocess.run([sys.executable, f"{storage}/examples/workflows/image-classification/train.py",
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/image-regression/train.py",
                             "--model", f"{storage}/base-model", "--data", f"{storage}/prepared",
-                            "--regression", "--epochs", "${{inputs.epochs}}",
+                            "--epochs", "${{inputs.epochs}}",
                             "--output", f"{storage}/model"], check=True)
 
       predict:
@@ -114,7 +114,7 @@ blocks:
             import os, subprocess, sys
 
             storage = os.environ["WORKFLOW_STORAGE"]
-            subprocess.run([sys.executable, f"{storage}/examples/workflows/image-classification/predict.py",
+            subprocess.run([sys.executable, f"{storage}/examples/workflows/image-regression/predict.py",
                             "--model", f"{storage}/model", "--data", f"{storage}/prepared/eval",
                             "--output", f"{storage}/predictions.parquet"], check=True)
 

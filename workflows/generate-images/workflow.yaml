@@ -188,7 +188,7 @@ blocks:
             examples = f"{storage}/examples"
             shards = len(json.loads("""${{inputs.shards}}"""))
             subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--no-deps", "--target", "/tmp/deps",
-                            "-r", f"{examples}/requirements/gpu-diffusers.txt"], check=True)
+                            "-r", f"{examples}/workflows/generate-images/requirements.txt"], check=True)
             os.makedirs(f"{storage}/generated", exist_ok=True)
             subprocess.run([sys.executable, f"{examples}/workflows/generate-images/generate.py",
                             "--model", f"{storage}/generator", "--prompts", f"{storage}/prompts.parquet",

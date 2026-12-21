@@ -97,7 +97,7 @@ blocks:
             storage = os.environ["WORKFLOW_STORAGE"]
             scratch = os.environ["WORKFLOW_TASK_STORAGE"]
             subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", f"{scratch}/deps",
-                            "-r", f"{storage}/examples/requirements/cpu-ocr-bench.txt"], check=True)
+                            "-r", f"{storage}/examples/workflows/compare-ocr-models/requirements.txt"], check=True)
             # The scorer reads the chosen checks, their PDFs and every model's folder from one directory.
             subprocess.run([sys.executable, "-m", "olmocr.bench.benchmark", "--dir", f"{storage}/scoring"],
                            env={**os.environ, "PYTHONPATH": f"{scratch}/deps"}, check=True)

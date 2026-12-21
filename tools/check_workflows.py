@@ -7,8 +7,10 @@ the keys the workflow syntax allows, has a description of at most 160 characters
 names compute types Swale offers, and that
 every task names a catalog definition without a version, passes only inputs that
 definition declares and every input it requires, and runs a definition that needs
-a GPU on a GPU compute type and a CPU definition on a CPU one. Every Python script
-must compile, and every workflow directory needs a README.md.
+a GPU on a GPU compute type and a CPU definition on a CPU one. A workflow reads
+files of this repository only from its own directory, and every file it names
+there must exist. Every Python script must compile, and every workflow directory
+needs a README.md.
 """
 
 import argparse
@@ -24,6 +26,8 @@ WORKFLOW_KEYS = {"name", "description", "compute_type", "inputs", "blocks", "ent
 TASK_KEYS = {"name", "uses", "compute_type", "start_on", "terminate_on", "args", "image_credentials", "if", "for_each"}
 NAME_RE = re.compile(r"^[A-Za-z0-9 ._-]{1,100}$")
 EXPR_RE = re.compile(r"\$\{\{\s*(.*?)\s*\}\}")
+# A path in the clone of this repository, as {examples}/... or {storage}/examples/...
+REPO_PATH_RE = re.compile(r"(?:\{examples\}|\}/examples)/([^\s\"',)]+)")
 
 
 def load_definition(catalog, name):
@@ -118,6 +122,12 @@ def check_workflow(path, catalog):
         for ref in re.findall(r"\btasks\.([A-Za-z0-9_-]+)\.", expr):
             if ref not in all_tasks:
                 errors.append(f"expression {expr!r} reads unknown task {ref!r}")
+    own = path.parent.name
+    for ref in sorted(set(REPO_PATH_RE.findall(path.read_text(encoding="utf-8")))):
+        if not ref.startswith(f"workflows/{own}/"):
+            errors.append(f"reads {ref}, outside its own directory workflows/{own}")
+        elif "{" not in ref and not (path.parent.parent.parent / ref).exists():
+            errors.append(f"reads {ref}, which does not exist")
     return errors
 
 

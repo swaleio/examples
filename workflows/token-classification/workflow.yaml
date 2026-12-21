@@ -77,7 +77,7 @@ blocks:
             storage = os.environ["WORKFLOW_STORAGE"]
             examples = f"{storage}/examples"
             subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
-                            "-r", f"{examples}/requirements/cpu-tokenize.txt"], check=True)
+                            "-r", f"{examples}/workflows/token-classification/requirements.txt"], check=True)
             subprocess.run([sys.executable, f"{examples}/workflows/token-classification/preprocess.py",
                             "--model", f"{storage}/base-model",
                             "--train", f"{storage}/train.parquet", "--eval", f"{storage}/eval.parquet",

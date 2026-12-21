@@ -1,4 +1,4 @@
-"""Fine-tunes an image classification or regression model on prepared pixel arrays, on a GPU.
+"""Fine-tunes an image classification model on prepared pixel arrays, on a GPU.
 
 The training loop is the one step of the workflow that stays a single script:
 it holds the model, the optimizer and the batches together on one GPU.
@@ -14,26 +14,21 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--model", required=True, help="Hugging Face repo id or directory of the model to fine-tune")
     p.add_argument("--data", required=True, help="Directory holding the prepared train and eval splits")
-    p.add_argument("--labels", help="Label names, separated by commas, in label-number order")
-    p.add_argument("--regression", action="store_true", help="Predict one number per image instead of a class")
+    p.add_argument("--labels", required=True, help="Label names, separated by commas, in label-number order")
     p.add_argument("--output", required=True, help="Directory the fine-tuned model is saved to")
     p.add_argument("--epochs", type=float, default=5)
     p.add_argument("--learning-rate", type=float, default=5e-5)
     p.add_argument("--batch-size", type=int, default=32)
     args = p.parse_args()
 
-    if args.regression:
-        model = AutoModelForImageClassification.from_pretrained(
-            args.model, num_labels=1, problem_type="regression", ignore_mismatched_sizes=True)
-    else:
-        labels = args.labels.split(",")
-        model = AutoModelForImageClassification.from_pretrained(
-            args.model,
-            num_labels=len(labels),
-            id2label=dict(enumerate(labels)),
-            label2id={label: i for i, label in enumerate(labels)},
-            ignore_mismatched_sizes=True,
-        )
+    labels = args.labels.split(",")
+    model = AutoModelForImageClassification.from_pretrained(
+        args.model,
+        num_labels=len(labels),
+        id2label=dict(enumerate(labels)),
+        label2id={label: i for i, label in enumerate(labels)},
+        ignore_mismatched_sizes=True,
+    )
     train = PreparedImages(f"{args.data}/train")
     evaluation = PreparedImages(f"{args.data}/eval")
     trainer = Trainer(

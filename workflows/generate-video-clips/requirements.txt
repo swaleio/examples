@@ -1,0 +1,3 @@
+# What the video generation step installs, with pip --no-deps, next to the
+# PyTorch, Transformers and Pillow the transformers task already has.
+diffusers==0.43.0

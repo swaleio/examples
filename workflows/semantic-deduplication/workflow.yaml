@@ -103,7 +103,7 @@ blocks:
             storage = os.environ["WORKFLOW_STORAGE"]
             examples = f"{storage}/examples"
             subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
-                            "-r", f"{examples}/requirements/cpu-numpy.txt"], check=True)
+                            "-r", f"{examples}/workflows/semantic-deduplication/requirements.txt"], check=True)
             subprocess.run([sys.executable, f"{examples}/workflows/semantic-deduplication/similar_pairs.py",
                             "--embeddings", f"{storage}/vectors.parquet", "--threshold", "${{inputs.threshold}}",
                             "--pairs", f"{storage}/pairs.parquet", "--drop", f"{storage}/drop.parquet"],

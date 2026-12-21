@@ -10,13 +10,11 @@ recent and carefully translated set.
 | Fetch this repository's scripts at `examples_ref` | `swaleio/git-clone` | `cpu-4` |
 | Fetch the model | `swaleio/hf-download` | `cpu-4` |
 | Prepare the splits, leaving out pairs flagged as bad | `swaleio/duckdb` | `cpu-4` |
-| Tokenize sources and targets ([`preprocess.py`](../summarization/preprocess.py)) | `swaleio/python-3-13` | `cpu-4` |
-| Train ([`train.py`](../summarization/train.py)) | `swaleio/transformers` | `a100-1` |
-| Translate the eval sentences, with beam search ([`generate.py`](../summarization/generate.py)) | `swaleio/transformers` | `a100-1` |
-| Score BLEU and chrF ([`score.py`](../summarization/score.py)) | `swaleio/python-3-13` | `cpu-4` |
+| Tokenize sources and targets ([`preprocess.py`](preprocess.py)) | `swaleio/python-3-13` | `cpu-4` |
+| Train ([`train.py`](train.py)) | `swaleio/transformers` | `a100-1` |
+| Translate the eval sentences, with beam search ([`generate.py`](generate.py)) | `swaleio/transformers` | `a100-1` |
+| Score BLEU and chrF ([`score.py`](score.py)) | `swaleio/python-3-13` | `cpu-4` |
 | Upload the model, when `hub_repo` is set | `swaleio/hf-upload` | `cpu-4` |
-
-The scripts are the [summarization](../summarization) workflow's.
 
 **What stays one script:** the training loop, which holds the model, the
 optimizer and the batches together on one GPU.

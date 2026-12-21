@@ -42,7 +42,7 @@ blocks:
             scratch = os.environ["WORKFLOW_TASK_STORAGE"]
             project = f"{storage}/examples/workflows/build-analytics-tables/project"
             subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", f"{scratch}/deps",
-                            "-r", f"{storage}/examples/requirements/cpu-dbt.txt"], check=True)
+                            "-r", f"{storage}/examples/workflows/build-analytics-tables/requirements.txt"], check=True)
 
             # dbt reads the CSV locations from the environment, and writes its own
             # artifacts to this task's scratch rather than into the cloned project.
