@@ -25,9 +25,9 @@ the workspace, which every task of the run mounts, so the shards share one copy
 instead of fetching their own. Adding shards adds no downloads.
 
 **The measurements** are the ones a biologist would ask for first: the area in
-pixels, the centre, the mean brightness, and two shape numbers, where roundness
-is 1 for a circle and solidity says how much of the outline's own hull the cell
-fills. A nucleus split in two by the model shows up as two small, round cells,
+pixels, the centre, the mean brightness, and two shape numbers: roundness, the
+short axis over the long one, which is 1 for a circle, and solidity, how much of
+the outline's own hull the cell fills. A nucleus split in two by the model shows up as two small, round cells,
 which is why the summary gives the spread of areas and not just the average.
 
 The model runs on a CPU here. Raise `compute_type` on the shard task to put it

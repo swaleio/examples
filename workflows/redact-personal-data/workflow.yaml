@@ -116,9 +116,9 @@ blocks:
             index = "${{tasks.each_shard.for_each.index}}"
             subprocess.run([sys.executable, f"{storage}/examples/workflows/redact-personal-data/redact.py",
                             "--documents", f"{storage}/documents.jsonl",
-                            "--shard", index, "--shards", str(shards),
-                            "--language", "${{inputs.language}}",
-                            "--score-threshold", "${{inputs.score_threshold}}",
+                            f"--shard={index}", "--shards", str(shards),
+                            "--language=${{inputs.language}}",
+                            "--score-threshold=${{inputs.score_threshold}}",
                             "--redacted", f"{storage}/redacted/{index}.jsonl",
                             "--output", f"{storage}/checks/{index}.jsonl"],
                            env={**os.environ, "PYTHONPATH": f"{storage}/packages"}, check=True)

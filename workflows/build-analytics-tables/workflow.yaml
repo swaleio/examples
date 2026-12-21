@@ -53,7 +53,7 @@ blocks:
             command = ["dbt", "build", "--project-dir", project, "--profiles-dir", project,
                        "--target-path", f"{scratch}/dbt-target", "--log-path", f"{scratch}/dbt-logs"]
             if "${{inputs.select}}".strip():
-                command += ["--select", "${{inputs.select}}"]
+                command += ["--select=${{inputs.select}}"]
             subprocess.run(command, env=environment, check=True)
 
       report:

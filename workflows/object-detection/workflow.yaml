@@ -75,7 +75,7 @@ blocks:
                             "-r", f"{examples}/workflows/object-detection/requirements.txt"], check=True)
             subprocess.run([sys.executable, f"{examples}/workflows/object-detection/check_annotations.py",
                             "--splits", f"train={storage}/train.parquet", f"eval={storage}/eval.parquet",
-                            "--categories", "${{inputs.categories}}", "--output", storage],
+                            "--categories=${{inputs.categories}}", "--output", storage],
                            env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
 
       train:
@@ -95,8 +95,8 @@ blocks:
                             "-r", f"{examples}/workflows/object-detection/requirements-train.txt"], check=True)
             subprocess.run([sys.executable, f"{examples}/workflows/object-detection/train.py",
                             "--model", f"{storage}/base-model", "--train", f"{storage}/train.parquet",
-                            "--coco", f"{storage}/train.coco.json", "--categories", "${{inputs.categories}}",
-                            "--epochs", "${{inputs.epochs}}", "--output", f"{storage}/model"],
+                            "--coco", f"{storage}/train.coco.json", "--categories=${{inputs.categories}}",
+                            "--epochs=${{inputs.epochs}}", "--output", f"{storage}/model"],
                            env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
 
       predict:

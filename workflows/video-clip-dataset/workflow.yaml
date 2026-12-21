@@ -75,7 +75,8 @@ blocks:
               ffmpeg -hide_banner -loglevel error -y -i "${{inputs.video_url}}" \
                 -map 0:v:0 -map 0:a:0? -c copy "$source"
             fi
-            ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1 "$source"
+            ffprobe -v error -show_entries format=duration -of csv=p=0 "$source" > "$WORKFLOW_STORAGE/video/duration.txt"
+            echo "Duration: $(cat "$WORKFLOW_STORAGE/video/duration.txt")s"
             # Every frame that differs enough from the one before it starts a new scene.
             ffprobe -v error -f lavfi -i "movie=$source,select=gt(scene\,${{inputs.scene_threshold}})" \
               -show_entries frame=pts_time -of csv=p=0 \
@@ -96,7 +97,9 @@ blocks:
 
             with open(f"{storage}/video/scene-changes.txt") as file:
                 cuts = [float(line) for line in file if line.strip()]
-            print(f"{len(cuts)} scene changes")
+            with open(f"{storage}/video/duration.txt") as file:
+                duration = float(file.read())
+            print(f"{len(cuts)} scene changes in {duration:.3f}s")
 
             # A clip runs from one scene change to the next; a cut that comes too soon
             # after the last one is left out, so no clip is shorter than min_seconds.
@@ -104,14 +107,14 @@ blocks:
             for cut in cuts:
                 if cut - starts[-1] >= shortest:
                     starts.append(cut)
-            clips = [{"clip": f"{number:03d}", "start": round(start, 3),
-                      "seconds": round((starts[number + 1] - start) if number + 1 < len(starts) else 0.0, 3)}
-                     for number, start in enumerate(starts)]
+            ends = starts[1:] + [duration]
+            clips = [{"clip": f"{number:03d}", "start": round(start, 3), "seconds": round(end - start, 3)}
+                     for number, (start, end) in enumerate(zip(starts, ends))]
             with open(f"{storage}/clips.jsonl", "w") as file:
                 for clip in clips:
                     file.write(json.dumps(clip) + "\n")
             for clip in clips:
-                print(f"{clip['clip']}: from {clip['start']}s for {clip['seconds'] or 'the rest'}")
+                print(f"{clip['clip']}: from {clip['start']}s for {clip['seconds']}s")
             with open(os.environ["WORKFLOW_ENV"], "a") as exports:
                 exports.write(f"CLIPS={json.dumps([clip['clip'] for clip in clips])}\n")
 
@@ -240,15 +243,10 @@ blocks:
             start=$(grep "\"clip\": \"$clip\"" "$WORKFLOW_STORAGE/clips.jsonl" | sed 's/.*"start": \([0-9.]*\).*/\1/')
             seconds=$(grep "\"clip\": \"$clip\"" "$WORKFLOW_STORAGE/clips.jsonl" | sed 's/.*"seconds": \([0-9.]*\).*/\1/')
             source="$WORKFLOW_STORAGE/video/source.mp4"
-            if [ "$seconds" = "0.0" ]; then
-              ffmpeg -hide_banner -loglevel error -y -ss "$start" -i "$source" \
-                -c:v libx264 -crf 20 -pix_fmt yuv420p -c:a aac "$WORKFLOW_STORAGE/clips/$clip.mp4"
-            else
-              ffmpeg -hide_banner -loglevel error -y -ss "$start" -t "$seconds" -i "$source" \
-                -c:v libx264 -crf 20 -pix_fmt yuv420p -c:a aac "$WORKFLOW_STORAGE/clips/$clip.mp4"
-            fi
+            ffmpeg -hide_banner -loglevel error -y -ss "$start" -t "$seconds" -i "$source" \
+              -c:v libx264 -crf 20 -pix_fmt yuv420p -c:a aac "$WORKFLOW_STORAGE/clips/$clip.mp4"
             # One frame from the middle of the clip stands for it.
-            middle=$(awk -v s="$seconds" 'BEGIN { printf "%.3f", (s > 0 ? s / 2 : 0) }')
+            middle=$(awk -v s="$seconds" 'BEGIN { printf "%.3f", s / 2 }')
             ffmpeg -hide_banner -loglevel error -y -ss "$middle" -i "$WORKFLOW_STORAGE/clips/$clip.mp4" \
               -frames:v 1 -q:v 3 "$WORKFLOW_STORAGE/frames/$clip.jpg"
             ffprobe -hide_banner -loglevel error -show_entries format=duration -of default=noprint_wrappers=1 \

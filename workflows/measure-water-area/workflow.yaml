@@ -157,8 +157,8 @@ blocks:
                 os.makedirs(f"{storage}/{folder}", exist_ok=True)
             subprocess.run([sys.executable, f"{storage}/examples/workflows/measure-water-area/measure_water.py",
                             "--scene", f"{storage}/scenes/{month}.json",
-                            "--bounds", "${{inputs.bounds}}",
-                            "--threshold", "${{inputs.threshold}}",
+                            "--bounds=${{inputs.bounds}}",
+                            "--threshold=${{inputs.threshold}}",
                             "--map", f"{storage}/maps/{month}.png",
                             "--output", f"{storage}/water/{month}.jsonl"],
                            env={**os.environ, "PYTHONPATH": f"{storage}/packages"}, check=True)

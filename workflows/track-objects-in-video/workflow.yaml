@@ -20,10 +20,10 @@ inputs:
     default: "640"
   objects:
     description: What to look for, in lower case, each ending in a dot. This is what the first model reads.
-    default: a dragon. a person.
+    default: a dragon.
   box_threshold:
     description: How sure the first model must be to keep a box, from 0 to 1.
-    default: "0.35"
+    default: "0.3"
   max_objects:
     description: Most objects to follow, the highest scoring first.
     default: "4"
@@ -32,7 +32,7 @@ inputs:
     default: IDEA-Research/grounding-dino-tiny
   tracker:
     description: Hugging Face repo id of the model that follows the objects.
-    default: facebook/sam2.1-hiera-small
+    default: facebook/sam2.1-hiera-base-plus
   examples_ref:
     description: Branch, tag or full commit SHA of swaleio/examples whose scripts run.
     default: main
@@ -97,8 +97,8 @@ blocks:
                             "--detector", f"{storage}/detector", "--tracker", f"{storage}/tracker",
                             "--frames", f"{storage}/frames",
                             "--objects", """${{inputs.objects}}""",
-                            "--box-threshold", "${{inputs.box_threshold}}",
-                            "--max-objects", "${{inputs.max_objects}}",
+                            "--box-threshold=${{inputs.box_threshold}}",
+                            "--max-objects=${{inputs.max_objects}}",
                             "--overlays", f"{storage}/overlays",
                             "--output", f"{storage}/tracks.jsonl"], check=True)
 

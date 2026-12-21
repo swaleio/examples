@@ -100,7 +100,7 @@ blocks:
             storage = os.environ["WORKFLOW_STORAGE"]
             subprocess.run([sys.executable, f"{storage}/examples/workflows/text-classification/train.py",
                             "--model", f"{storage}/base-model", "--data", f"{storage}/tokenized",
-                            "--labels", "${{inputs.labels}}", "--epochs", "${{inputs.epochs}}",
+                            "--labels=${{inputs.labels}}", "--epochs=${{inputs.epochs}}",
                             "--output", f"{storage}/model"], check=True)
 
       predict:

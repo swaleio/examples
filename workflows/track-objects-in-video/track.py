@@ -28,8 +28,7 @@ def main():
     parser.add_argument("--tracker", required=True, help="The model that follows the objects")
     parser.add_argument("--frames", required=True, help="Directory of the video's frames")
     parser.add_argument("--objects", required=True, help="What to look for, lower case, each ending in a dot")
-    parser.add_argument("--box-threshold", type=float, default=0.35)
-    parser.add_argument("--text-threshold", type=float, default=0.25)
+    parser.add_argument("--box-threshold", type=float, default=0.3)
     parser.add_argument("--max-objects", type=int, default=6)
     parser.add_argument("--overlays", required=True, help="Directory the drawn frames are written to")
     parser.add_argument("--output", required=True, help="JSONL file of where each object was, frame by frame")
@@ -46,16 +45,37 @@ def main():
     detector = AutoModelForZeroShotObjectDetection.from_pretrained(args.detector).to("cuda").eval()
     with torch.no_grad():
         inputs = detector_processor(images=frames[0], text=args.objects, return_tensors="pt").to("cuda")
-        found = detector_processor.post_process_grounded_object_detection(
-            detector(**inputs), inputs.input_ids, threshold=args.box_threshold,
-            text_threshold=args.text_threshold, target_sizes=[(height, width)])[0]
+        outputs = detector(**inputs)
 
-    order = np.argsort(-found["scores"].cpu().numpy())[:args.max_objects]
-    objects = [{"object_id": number + 1,
-                "name": found["text_labels"][index],
-                "score": round(float(found["scores"][index]), 3),
-                "box": [round(float(value), 1) for value in found["boxes"][index]]}
-               for number, index in enumerate(order)]
+    # The names are the phrases between the dots; each box scores every word of them. A box is
+    # named after the phrase of its best-scoring word, so it never carries two names at once.
+    tokenizer = detector_processor.tokenizer
+    ids = inputs.input_ids[0].tolist()
+    dot = tokenizer.convert_tokens_to_ids(".")
+    spans, span = [], []
+    for position, token in enumerate(ids):
+        if token == dot or token in tokenizer.all_special_ids:
+            if span:
+                spans.append(span)
+            span = []
+        else:
+            span.append(position)
+    names = [tokenizer.decode([ids[position] for position in each]) for each in spans]
+    words = [position for each in spans for position in each]
+    phrase_of_word = [number for number, each in enumerate(spans) for _ in each]
+
+    scores, best = outputs.logits[0, :, words].sigmoid().max(-1)
+    kept = torch.nonzero(scores > args.box_threshold).flatten()
+    kept = kept[scores[kept].argsort(descending=True)][:args.max_objects].tolist()
+    objects = []
+    for number, query in enumerate(kept):
+        centre_x, centre_y, box_width, box_height = outputs.pred_boxes[0, query].tolist()
+        box = [(centre_x - box_width / 2) * width, (centre_y - box_height / 2) * height,
+               (centre_x + box_width / 2) * width, (centre_y + box_height / 2) * height]
+        objects.append({"object_id": number + 1,
+                        "name": names[phrase_of_word[int(best[query])]],
+                        "score": round(float(scores[query]), 3),
+                        "box": [round(value, 1) for value in box]})
     if not objects:
         raise SystemExit(f"Nothing matching {args.objects!r} was found on the first frame")
     for each in objects:

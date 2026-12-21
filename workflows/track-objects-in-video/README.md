@@ -21,8 +21,8 @@ given those boxes and never sees the words.
 
 **One shot at a time.** A tracker follows what it was shown on the first frame,
 so a cut in the middle loses it. `start` and `seconds` take one continuous
-shot; the defaults take a flight from the trailer. The frame rate and width are
-inputs because memory grows with both.
+shot; the defaults take two dragons in flight from the trailer. The frame rate
+and width are inputs because memory grows with both.
 
 **What comes out per frame**: each object's mask size, the share of the frame it
 covers, and the box its mask sits in. An object that leaves the shot keeps its
@@ -36,11 +36,11 @@ row with no pixels, so the summary can say when it was last seen.
 | `start`, `seconds` | `25.9`, `1.5` | The stretch to follow; it should be one continuous shot. |
 | `fps` | `12` | Frames taken from each second, and the rate of the video written out. |
 | `width` | `640` | Width the frames are scaled to. |
-| `objects` | `a dragon. a person.` | What to look for, in lower case, each ending in a dot. |
-| `box_threshold` | `0.35` | How sure the detector must be to keep a box. |
+| `objects` | `a dragon.` | What to look for, in lower case, each ending in a dot. |
+| `box_threshold` | `0.3` | How sure the detector must be to keep a box. |
 | `max_objects` | `4` | Most objects to follow, the highest scoring first. |
 | `detector` | `IDEA-Research/grounding-dino-tiny` | Model that turns names into boxes. |
-| `tracker` | `facebook/sam2.1-hiera-small` | Model that follows the objects. |
+| `tracker` | `facebook/sam2.1-hiera-base-plus` | Model that follows the objects. |
 | `examples_ref` | `main` | Branch, tag or full commit SHA of this repository whose scripts run. |
 
 The downloads read the secret `hf_token`.
@@ -54,5 +54,5 @@ per frame. The per-object summary is in the last step's log.
 ## Licenses of the defaults
 
 - Detector: [IDEA-Research/grounding-dino-tiny](https://huggingface.co/IDEA-Research/grounding-dino-tiny), Apache-2.0.
-- Tracker: [facebook/sam2.1-hiera-small](https://huggingface.co/facebook/sam2.1-hiera-small), Apache-2.0.
+- Tracker: [facebook/sam2.1-hiera-base-plus](https://huggingface.co/facebook/sam2.1-hiera-base-plus), Apache-2.0.
 - Video: the [Sintel](https://durian.blender.org) trailer, © Blender Foundation, CC BY 3.0.

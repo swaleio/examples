@@ -192,9 +192,9 @@ blocks:
             os.makedirs(f"{storage}/generated", exist_ok=True)
             subprocess.run([sys.executable, f"{examples}/workflows/generate-images/generate.py",
                             "--model", f"{storage}/generator", "--prompts", f"{storage}/prompts.parquet",
-                            "--shard", "${{tasks.each_shard.for_each.index}}", "--shards", str(shards),
-                            "--per-prompt", "${{inputs.images_per_prompt}}", "--steps", "${{inputs.steps}}",
-                            "--guidance", "${{inputs.guidance}}", "--size", "${{inputs.size}}",
+                            "--shard=${{tasks.each_shard.for_each.index}}", "--shards", str(shards),
+                            "--per-prompt=${{inputs.images_per_prompt}}", "--steps=${{inputs.steps}}",
+                            "--guidance=${{inputs.guidance}}", "--size=${{inputs.size}}",
                             "--images", f"{storage}/images",
                             "--output", f"{storage}/generated/${{tasks.each_shard.for_each.index}}.jsonl"],
                            env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)

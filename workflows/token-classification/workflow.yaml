@@ -97,7 +97,7 @@ blocks:
             storage = os.environ["WORKFLOW_STORAGE"]
             subprocess.run([sys.executable, f"{storage}/examples/workflows/token-classification/train.py",
                             "--model", f"{storage}/base-model", "--data", f"{storage}/tokenized",
-                            "--epochs", "${{inputs.epochs}}", "--output", f"{storage}/model"], check=True)
+                            "--epochs=${{inputs.epochs}}", "--output", f"{storage}/model"], check=True)
 
       predict:
         name: Tag the eval split

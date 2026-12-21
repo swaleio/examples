@@ -25,8 +25,8 @@ inputs:
     description: Turns voiced together. A part has to fit the audio the dialogue model can generate at once.
     default: "2"
   audio_tokens:
-    description: Longest audio to generate per part, in tokens. About 256 tokens is a second, and the model stops at 3072.
-    default: "2048"
+    description: Longest audio to generate per part, in tokens. The dialogue model makes about 86 tokens a second and stops at 3072, about 35 seconds.
+    default: "3072"
   seed:
     description: Seed of the first part; each later part adds its position to it.
     default: "0"
@@ -199,7 +199,7 @@ blocks:
             subprocess.run([sys.executable, f"{storage}/examples/workflows/document-to-audio-episode/speak.py",
                             "--model", f"{storage}/voice",
                             "--script", f"{storage}/parts/{part:03d}.txt",
-                            "--audio-tokens", "${{inputs.audio_tokens}}",
+                            "--audio-tokens=${{inputs.audio_tokens}}",
                             "--seed", str(int("${{inputs.seed}}") + part),
                             "--output", f"{storage}/audio/part-{part:03d}.wav"],
                            check=True)

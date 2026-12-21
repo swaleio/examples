@@ -108,9 +108,9 @@ blocks:
                             "--model", f"{storage}/model",
                             "--prompt", """${{tasks.each_scene.for_each.item}}""",
                             "--negative-prompt", """${{inputs.negative_prompt}}""",
-                            "--width", "${{inputs.width}}", "--height", "${{inputs.height}}",
-                            "--frames", "${{inputs.frames}}", "--steps", "${{inputs.steps}}",
-                            "--guidance", "${{inputs.guidance}}",
+                            "--width=${{inputs.width}}", "--height=${{inputs.height}}",
+                            "--frames=${{inputs.frames}}", "--steps=${{inputs.steps}}",
+                            "--guidance=${{inputs.guidance}}",
                             "--seed", str(int("${{inputs.seed}}") + index),
                             "--output", f"{storage}/frames/{index:03d}"],
                            env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
