@@ -29,7 +29,7 @@ blocks:
 
       serve:
         name: Serve the embedding model
-        uses: swaleio/tei-serve
+        uses: swaleio/tei-serve@1.10.1-r1
         compute_type: a100-1
         terminate_on:
           - embed_chunks
@@ -39,7 +39,7 @@ blocks:
 
       wait_ready:
         name: Wait for the server
-        uses: swaleio/http-request
+        uses: swaleio/http-request@8.14.1-r1
         start_on:
           - serve
         args:
@@ -50,7 +50,7 @@ blocks:
 
       embed_chunks:
         name: Embed the chunks
-        uses: swaleio/python-3-13
+        uses: swaleio/python-3-13@3.13.18-r5
         start_on:
           - wait_ready
           - each_pdf
@@ -81,7 +81,7 @@ blocks:
 
       embed_query:
         name: Embed the test query
-        uses: swaleio/http-request
+        uses: swaleio/http-request@8.14.1-r1
         start_on:
           - wait_ready
         args:
@@ -95,7 +95,7 @@ blocks:
 
       index:
         name: Write the index
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - embed_chunks
         args:
@@ -114,7 +114,7 @@ blocks:
 
       search:
         name: Answer the test query
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - index
           - embed_query
@@ -141,14 +141,14 @@ blocks:
     tasks:
       fetch:
         name: Fetch PDF
-        uses: swaleio/http-request
+        uses: swaleio/http-request@8.14.1-r1
         args:
           url: ${{tasks.each_pdf.for_each.item}}
           expected_status: "200"
           response_path: ${{env.WORKFLOW_STORAGE}}/pdf/${{tasks.each_pdf.for_each.index}}.pdf
       chunk:
         name: Convert to chunks
-        uses: swaleio/docling
+        uses: swaleio/docling@2.156.0
         start_on:
           - fetch
         args:
@@ -160,7 +160,7 @@ blocks:
     tasks:
       upload_index:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload
+        uses: swaleio/hf-upload@2.6.0
         args:
           repo: ${{inputs.hub_repo}}
           repo_type: dataset

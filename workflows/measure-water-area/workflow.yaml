@@ -38,7 +38,7 @@ blocks:
     tasks:
       fetch_scripts:
         name: Fetch the example scripts
-        uses: swaleio/git-clone
+        uses: swaleio/git-clone@2.56.1-r1
         args:
           repository_url: https://github.com/swaleio/examples.git
           revision: ${{inputs.examples_ref}}
@@ -46,7 +46,7 @@ blocks:
 
       install:
         name: Install the packages once
-        uses: swaleio/python-3-13
+        uses: swaleio/python-3-13@3.13.18-r5
         start_on:
           - fetch_scripts
         args:
@@ -61,7 +61,7 @@ blocks:
 
       find_scenes:
         name: Find the clearest scene of each month
-        uses: swaleio/python-3-13
+        uses: swaleio/python-3-13@3.13.18-r5
         args:
           script: |
             import json, os, urllib.request
@@ -114,7 +114,7 @@ blocks:
 
       summarize:
         name: Report the year
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - each_month
         args:
@@ -146,7 +146,7 @@ blocks:
     tasks:
       measure:
         name: Measure the water
-        uses: swaleio/python-3-13
+        uses: swaleio/python-3-13@3.13.18-r5
         args:
           script: |
             import os, subprocess, sys
@@ -167,7 +167,7 @@ blocks:
     tasks:
       upload_measurements:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload
+        uses: swaleio/hf-upload@2.6.0
         args:
           repo: ${{inputs.hub_repo}}
           repo_type: dataset

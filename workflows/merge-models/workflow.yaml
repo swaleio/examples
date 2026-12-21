@@ -26,7 +26,7 @@ blocks:
     tasks:
       write_config:
         name: Write merge config
-        uses: swaleio/bash
+        uses: swaleio/bash@5.2.37-r1
         args:
           script: |
             cat > "$WORKFLOW_STORAGE/merge.yaml" <<EOF
@@ -49,7 +49,7 @@ blocks:
 
       merge:
         name: Merge
-        uses: swaleio/mergekit
+        uses: swaleio/mergekit@0.1.5-r3
         start_on:
           - write_config
         args:
@@ -59,7 +59,7 @@ blocks:
 
       evaluate_merge:
         name: Evaluate the merge
-        uses: swaleio/lm-eval
+        uses: swaleio/lm-eval@0.4.13-r1
         compute_type: a100-1
         start_on:
           - merge
@@ -70,7 +70,7 @@ blocks:
 
       evaluate_a:
         name: Evaluate fine-tune A
-        uses: swaleio/lm-eval
+        uses: swaleio/lm-eval@0.4.13-r1
         compute_type: a100-1
         args:
           model_dir: ${{inputs.model_a}}
@@ -80,7 +80,7 @@ blocks:
 
       evaluate_b:
         name: Evaluate fine-tune B
-        uses: swaleio/lm-eval
+        uses: swaleio/lm-eval@0.4.13-r1
         compute_type: a100-1
         args:
           model_dir: ${{inputs.model_b}}
@@ -90,7 +90,7 @@ blocks:
 
       compare:
         name: Compare
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - evaluate_merge
           - evaluate_a
@@ -121,7 +121,7 @@ blocks:
     tasks:
       upload_merge:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload
+        uses: swaleio/hf-upload@2.6.0
         args:
           repo: ${{inputs.hub_repo}}
           source: ${{env.WORKFLOW_STORAGE}}/merged

@@ -35,7 +35,7 @@ blocks:
     tasks:
       fetch_generator:
         name: Fetch generator
-        uses: swaleio/hf-download
+        uses: swaleio/hf-download@2.6.0
         args:
           repo: ${{inputs.generator}}
           dest: ${{env.WORKFLOW_STORAGE}}/generator
@@ -43,7 +43,7 @@ blocks:
 
       fetch_judge:
         name: Fetch judge
-        uses: swaleio/hf-download
+        uses: swaleio/hf-download@2.6.0
         args:
           repo: ${{inputs.judge}}
           dest: ${{env.WORKFLOW_STORAGE}}/judge
@@ -51,7 +51,7 @@ blocks:
 
       requests:
         name: Write solve requests
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         args:
           sql: |
             CREATE TABLE questions AS
@@ -71,7 +71,7 @@ blocks:
 
       solve:
         name: Solve
-        uses: swaleio/vllm-batch
+        uses: swaleio/vllm-batch@0.34.0-r1
         compute_type: a100-1
         start_on:
           - fetch_generator
@@ -83,7 +83,7 @@ blocks:
 
       judge_requests:
         name: Write judge requests
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - solve
         args:
@@ -114,7 +114,7 @@ blocks:
 
       judge:
         name: Judge
-        uses: swaleio/vllm-batch
+        uses: swaleio/vllm-batch@0.34.0-r1
         compute_type: a100-1
         start_on:
           - fetch_judge
@@ -126,7 +126,7 @@ blocks:
 
       keep:
         name: Keep correct solutions
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - judge
         args:
@@ -155,7 +155,7 @@ blocks:
     tasks:
       upload_dataset:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload
+        uses: swaleio/hf-upload@2.6.0
         args:
           repo: ${{inputs.hub_repo}}
           repo_type: dataset

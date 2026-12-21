@@ -23,7 +23,7 @@ blocks:
     tasks:
       write_config:
         name: Write training config
-        uses: swaleio/bash
+        uses: swaleio/bash@5.2.37-r1
         args:
           script: |
             cat > "$WORKFLOW_STORAGE/sft.yaml" <<EOF
@@ -45,7 +45,7 @@ blocks:
 
       train:
         name: Fine-tune
-        uses: swaleio/trl-sft
+        uses: swaleio/trl-sft@1.19.0-r1
         compute_type: a100-1
         start_on:
           - write_config
@@ -55,7 +55,7 @@ blocks:
 
       write_request:
         name: Write the smoke-test request
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         args:
           sql: |
             COPY (SELECT '${{env.WORKFLOW_STORAGE}}/model' AS model,
@@ -65,7 +65,7 @@ blocks:
 
       serve:
         name: Serve the fine-tuned model
-        uses: swaleio/vllm-serve
+        uses: swaleio/vllm-serve@0.34.0-r2
         compute_type: a100-1
         start_on:
           - train
@@ -76,7 +76,7 @@ blocks:
 
       wait_ready:
         name: Wait for the server
-        uses: swaleio/http-request
+        uses: swaleio/http-request@8.14.1-r1
         start_on:
           - serve
         args:
@@ -87,7 +87,7 @@ blocks:
 
       ask:
         name: Ask a question
-        uses: swaleio/http-request
+        uses: swaleio/http-request@8.14.1-r1
         start_on:
           - wait_ready
           - write_request

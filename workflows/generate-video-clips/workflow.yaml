@@ -47,7 +47,7 @@ blocks:
     tasks:
       fetch_scripts:
         name: Fetch the example scripts
-        uses: swaleio/git-clone
+        uses: swaleio/git-clone@2.56.1-r1
         args:
           repository_url: https://github.com/swaleio/examples.git
           revision: ${{inputs.examples_ref}}
@@ -55,7 +55,7 @@ blocks:
 
       fetch_model:
         name: Fetch the model
-        uses: swaleio/hf-download
+        uses: swaleio/hf-download@2.6.0
         args:
           repo: ${{inputs.model}}
           include: ${{inputs.model_files}}
@@ -73,7 +73,7 @@ blocks:
 
       join:
         name: Join the clips
-        uses: swaleio/ffmpeg
+        uses: swaleio/ffmpeg@7.1.5-r2
         start_on:
           - each_scene
         args:
@@ -93,7 +93,7 @@ blocks:
     tasks:
       generate:
         name: Generate the frames
-        uses: swaleio/transformers
+        uses: swaleio/transformers@5.26.0
         compute_type: a100-1
         args:
           script: |
@@ -117,7 +117,7 @@ blocks:
 
       encode:
         name: Encode the clip
-        uses: swaleio/ffmpeg
+        uses: swaleio/ffmpeg@7.1.5-r2
         start_on:
           - generate
         args:

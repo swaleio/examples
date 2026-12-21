@@ -1,13 +1,30 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": [
-    "Keeps the actions and the checker's own packages current, and lists the packages the example scripts install in the Dependency Dashboard.",
+    "Keeps the actions, the checker's own packages and the task-definition versions the workflows pin current, and lists the packages the example scripts install in the Dependency Dashboard.",
     "Renovate merges its own pull requests rather than using GitHub's auto-merge, which waits only for required checks; main requires none, so it would merge before the check finished.",
     "Schedules are in UTC, Renovate's default."
   ],
   "enabledManagers": [
+    "custom.regex",
     "github-actions",
     "pip_requirements"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The release each workflow task pins, as uses: swaleio/<definition>@<version>, looked up in the catalog's release tags, which are <definition>/<version>.",
+      "managerFilePatterns": [
+        "/^workflows/[^/]+/workflow\\.yaml$/"
+      ],
+      "matchStrings": [
+        "uses: swaleio/(?<depName>[a-z0-9-]+)@(?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "github-tags",
+      "packageNameTemplate": "swaleio/task-definitions",
+      "extractVersionTemplate": "^{{{depName}}}/(?<version>.+)$",
+      "versioningTemplate": "regex:^b?(?<major>\\d+)(?:\\.(?<minor>\\d+))?(?:\\.(?<patch>\\d+))?(?:-r(?<build>\\d+))?$"
+    }
   ],
   "pip_requirements": {
     "managerFilePatterns": [
@@ -43,6 +60,19 @@
         "pypi"
       ],
       "minimumReleaseAge": "3 days"
+    },
+    {
+      "description": "A new release of a task definition the workflows pin goes in one pull request, at any time, that waits for review: the check reads the release's inputs, but only running an example tests it. Swale's own releases need no waiting period.",
+      "matchPackageNames": [
+        "swaleio/task-definitions"
+      ],
+      "groupName": "task definitions",
+      "separateMajorMinor": false,
+      "automerge": false,
+      "minimumReleaseAge": null,
+      "schedule": [
+        "at any time"
+      ]
     }
   ],
   "schedule": [

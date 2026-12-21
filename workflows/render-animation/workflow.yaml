@@ -29,7 +29,7 @@ blocks:
     tasks:
       fetch_scene:
         name: Fetch the scene
-        uses: swaleio/http-request
+        uses: swaleio/http-request@8.14.1-r1
         args:
           url: ${{inputs.scene_url}}
           response_path: ${{env.WORKFLOW_STORAGE}}/scene/scene.blend
@@ -37,7 +37,7 @@ blocks:
 
       plan:
         name: Split the frames into chunks
-        uses: swaleio/python-3-13
+        uses: swaleio/python-3-13@3.13.18-r5
         args:
           script: |
             import json, os
@@ -62,7 +62,7 @@ blocks:
 
       encode:
         name: Encode the video
-        uses: swaleio/ffmpeg
+        uses: swaleio/ffmpeg@7.1.5-r2
         start_on:
           - render_chunks
         args:
@@ -89,7 +89,7 @@ blocks:
     tasks:
       render:
         name: Render frames
-        uses: swaleio/blender-render-5-2
+        uses: swaleio/blender-render-5-2@5.2.6
         compute_type: a100-1
         args:
           scene: ${{env.WORKFLOW_STORAGE}}/scene/scene.blend
@@ -103,7 +103,7 @@ blocks:
     tasks:
       push_video:
         name: Push to a Swale repository
-        uses: swaleio/swale-push
+        uses: swaleio/swale-push@1.5.0
         args:
           target: ${{env.WORKFLOW_PROJECT_NAME}}/${{inputs.repository}}
           source: ${{env.WORKFLOW_STORAGE}}/video

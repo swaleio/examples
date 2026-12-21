@@ -29,7 +29,7 @@ blocks:
     tasks:
       write_config:
         name: Write training config
-        uses: swaleio/bash
+        uses: swaleio/bash@5.2.37-r1
         args:
           script: |
             mkdir -p "$WORKFLOW_STORAGE/gguf" "$WORKFLOW_STORAGE/release"
@@ -52,7 +52,7 @@ blocks:
 
       train:
         name: Fine-tune
-        uses: swaleio/trl-sft
+        uses: swaleio/trl-sft@1.19.0-r1
         compute_type: a100-1
         start_on:
           - write_config
@@ -62,7 +62,7 @@ blocks:
 
       tokenizer_config:
         name: Make the tokenizer config readable by older Transformers
-        uses: swaleio/python-3-13
+        uses: swaleio/python-3-13@3.13.18-r5
         start_on:
           - train
         args:
@@ -82,7 +82,7 @@ blocks:
 
       evaluate:
         name: Evaluate
-        uses: swaleio/lm-eval
+        uses: swaleio/lm-eval@0.4.13-r1
         compute_type: a100-1
         start_on:
           - tokenizer_config
@@ -93,7 +93,7 @@ blocks:
 
       convert:
         name: Convert to GGUF
-        uses: swaleio/llamacpp-convert
+        uses: swaleio/llamacpp-convert@b13043
         start_on:
           - tokenizer_config
         args:
@@ -102,7 +102,7 @@ blocks:
 
       quantize:
         name: Quantize
-        uses: swaleio/llamacpp-quantize
+        uses: swaleio/llamacpp-quantize@b13043
         start_on:
           - convert
         args:
@@ -123,7 +123,7 @@ blocks:
     tasks:
       upload_gguf:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload
+        uses: swaleio/hf-upload@2.6.0
         args:
           repo: ${{inputs.hub_repo}}
           source: ${{env.WORKFLOW_STORAGE}}/release

@@ -38,7 +38,7 @@ blocks:
     tasks:
       fetch_scripts:
         name: Fetch the example scripts
-        uses: swaleio/git-clone
+        uses: swaleio/git-clone@2.56.1-r1
         args:
           repository_url: https://github.com/swaleio/examples.git
           revision: ${{inputs.examples_ref}}
@@ -46,7 +46,7 @@ blocks:
 
       fetch_describer:
         name: Fetch the describer
-        uses: swaleio/hf-download
+        uses: swaleio/hf-download@2.6.0
         args:
           repo: ${{inputs.describer}}
           dest: ${{env.WORKFLOW_STORAGE}}/describer
@@ -54,7 +54,7 @@ blocks:
 
       fetch_embedder:
         name: Fetch the embedder
-        uses: swaleio/hf-download
+        uses: swaleio/hf-download@2.6.0
         args:
           repo: ${{inputs.embedder}}
           dest: ${{env.WORKFLOW_STORAGE}}/embedder
@@ -62,7 +62,7 @@ blocks:
 
       find_scenes:
         name: Fetch the video and find its scene changes
-        uses: swaleio/ffmpeg
+        uses: swaleio/ffmpeg@7.1.5-r2
         args:
           script: |
             set -euo pipefail
@@ -84,7 +84,7 @@ blocks:
 
       plan_clips:
         name: Turn the scene changes into clips
-        uses: swaleio/python-3-13
+        uses: swaleio/python-3-13@3.13.18-r5
         start_on:
           - find_scenes
         args:
@@ -125,7 +125,7 @@ blocks:
 
       describe_requests:
         name: Write one request per clip
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - each_clip
         args:
@@ -159,7 +159,7 @@ blocks:
 
       describe:
         name: Describe the clips
-        uses: swaleio/vllm-batch
+        uses: swaleio/vllm-batch@0.34.0-r1
         compute_type: a100-1
         start_on:
           - fetch_describer
@@ -171,7 +171,7 @@ blocks:
 
       embed:
         name: Embed the clips and the queries
-        uses: swaleio/transformers
+        uses: swaleio/transformers@5.26.0
         compute_type: a100-1
         start_on:
           - fetch_scripts
@@ -189,7 +189,7 @@ blocks:
 
       search:
         name: Build the dataset and answer the queries
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - describe
           - embed
@@ -231,7 +231,7 @@ blocks:
     tasks:
       cut:
         name: Cut the clip and take a frame
-        uses: swaleio/ffmpeg
+        uses: swaleio/ffmpeg@7.1.5-r2
         args:
           script: |
             set -euo pipefail
@@ -258,7 +258,7 @@ blocks:
     tasks:
       upload_dataset:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload
+        uses: swaleio/hf-upload@2.6.0
         args:
           repo: ${{inputs.hub_repo}}
           repo_type: dataset

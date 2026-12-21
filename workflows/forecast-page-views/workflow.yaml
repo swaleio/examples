@@ -44,7 +44,7 @@ blocks:
     tasks:
       fetch_scripts:
         name: Fetch the example scripts
-        uses: swaleio/git-clone
+        uses: swaleio/git-clone@2.56.1-r1
         args:
           repository_url: https://github.com/swaleio/examples.git
           revision: ${{inputs.examples_ref}}
@@ -52,7 +52,7 @@ blocks:
 
       install:
         name: Install the packages once
-        uses: swaleio/python-3-13
+        uses: swaleio/python-3-13@3.13.18-r5
         start_on:
           - fetch_scripts
         args:
@@ -67,7 +67,7 @@ blocks:
 
       fetch_model:
         name: Fetch the model
-        uses: swaleio/hf-download
+        uses: swaleio/hf-download@2.6.0
         args:
           repo: ${{inputs.model}}
           dest: ${{env.WORKFLOW_STORAGE}}/model
@@ -75,7 +75,7 @@ blocks:
 
       pick_articles:
         name: Pick the month's most-read articles
-        uses: swaleio/python-3-13
+        uses: swaleio/python-3-13@3.13.18-r5
         args:
           script: |
             import json, os, urllib.request
@@ -114,7 +114,7 @@ blocks:
 
       summarize:
         name: Summarize the scores
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - each_shard
         args:
@@ -151,7 +151,7 @@ blocks:
     tasks:
       forecast:
         name: Forecast a shard
-        uses: swaleio/python-3-13
+        uses: swaleio/python-3-13@3.13.18-r5
         args:
           script: |
             import json, os, subprocess, sys
@@ -172,7 +172,7 @@ blocks:
     tasks:
       upload_scores:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload
+        uses: swaleio/hf-upload@2.6.0
         args:
           repo: ${{inputs.hub_repo}}
           repo_type: dataset

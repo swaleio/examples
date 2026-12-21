@@ -50,7 +50,7 @@ blocks:
     tasks:
       fetch_scripts:
         name: Fetch the example scripts
-        uses: swaleio/git-clone
+        uses: swaleio/git-clone@2.56.1-r1
         args:
           repository_url: https://github.com/swaleio/examples.git
           revision: ${{inputs.examples_ref}}
@@ -58,7 +58,7 @@ blocks:
 
       fetch_model:
         name: Fetch the model
-        uses: swaleio/hf-download
+        uses: swaleio/hf-download@2.6.0
         args:
           repo: ${{inputs.model}}
           dest: ${{env.WORKFLOW_STORAGE}}/model
@@ -66,7 +66,7 @@ blocks:
 
       prepare:
         name: Take the clips
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         args:
           sql: |
             -- Each clip gets its own number, since a dataset can hold several recordings of one sentence under one id.
@@ -92,7 +92,7 @@ blocks:
 
       transcribe_before:
         name: Transcribe before training
-        uses: swaleio/transformers
+        uses: swaleio/transformers@5.26.0
         compute_type: a100-1
         start_on:
           - fetch_scripts
@@ -110,7 +110,7 @@ blocks:
 
       train:
         name: Fine-tune
-        uses: swaleio/transformers
+        uses: swaleio/transformers@5.26.0
         compute_type: a100-1
         start_on:
           - fetch_scripts
@@ -130,7 +130,7 @@ blocks:
 
       transcribe_after:
         name: Transcribe after training
-        uses: swaleio/transformers
+        uses: swaleio/transformers@5.26.0
         compute_type: a100-1
         start_on:
           - train
@@ -146,7 +146,7 @@ blocks:
 
       score:
         name: Count the mistakes
-        uses: swaleio/python-3-13
+        uses: swaleio/python-3-13@3.13.18-r5
         start_on:
           - transcribe_before
           - transcribe_after
@@ -161,7 +161,7 @@ blocks:
 
       compare:
         name: Compare the two
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - score
         args:
@@ -194,7 +194,7 @@ blocks:
     tasks:
       upload_model:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload
+        uses: swaleio/hf-upload@2.6.0
         args:
           repo: ${{inputs.hub_repo}}
           source: ${{env.WORKFLOW_STORAGE}}/fine-tuned
