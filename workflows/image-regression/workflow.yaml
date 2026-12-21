@@ -100,7 +100,7 @@ blocks:
             storage = os.environ["WORKFLOW_STORAGE"]
             subprocess.run([sys.executable, f"{storage}/examples/workflows/image-regression/train.py",
                             "--model", f"{storage}/base-model", "--data", f"{storage}/prepared",
-                            "--epochs", "${{inputs.epochs}}",
+                            "--epochs=${{inputs.epochs}}",
                             "--output", f"{storage}/model"], check=True)
 
       predict:

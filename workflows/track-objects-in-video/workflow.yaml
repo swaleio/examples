@@ -97,8 +97,8 @@ blocks:
                             "--detector", f"{storage}/detector", "--tracker", f"{storage}/tracker",
                             "--frames", f"{storage}/frames",
                             "--objects", """${{inputs.objects}}""",
-                            "--box-threshold", "${{inputs.box_threshold}}",
-                            "--max-objects", "${{inputs.max_objects}}",
+                            "--box-threshold=${{inputs.box_threshold}}",
+                            "--max-objects=${{inputs.max_objects}}",
                             "--overlays", f"{storage}/overlays",
                             "--output", f"{storage}/tracks.jsonl"], check=True)
 

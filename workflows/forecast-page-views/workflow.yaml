@@ -161,9 +161,9 @@ blocks:
             os.makedirs(f"{storage}/scores", exist_ok=True)
             subprocess.run([sys.executable, f"{storage}/examples/workflows/forecast-page-views/forecast.py",
                             "--model", f"{storage}/model", "--articles", f"{storage}/articles.jsonl",
-                            "--shard", "${{tasks.each_shard.for_each.index}}", "--shards", str(shards),
-                            "--project", "${{inputs.project}}", "--days", "${{inputs.history_days}}",
-                            "--horizon", "${{inputs.horizon}}", "--period", "${{inputs.season}}",
+                            "--shard=${{tasks.each_shard.for_each.index}}", "--shards", str(shards),
+                            "--project=${{inputs.project}}", "--days=${{inputs.history_days}}",
+                            "--horizon=${{inputs.horizon}}", "--period=${{inputs.season}}",
                             "--agent", """${{inputs.user_agent}}""",
                             "--output", f"{storage}/scores/${{tasks.each_shard.for_each.index}}.jsonl"],
                            env={**os.environ, "PYTHONPATH": f"{storage}/packages"}, check=True)

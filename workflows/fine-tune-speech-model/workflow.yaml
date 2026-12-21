@@ -105,7 +105,7 @@ blocks:
             storage = os.environ["WORKFLOW_STORAGE"]
             subprocess.run([sys.executable, f"{storage}/examples/workflows/fine-tune-speech-model/transcribe.py",
                             "--model", f"{storage}/model", "--clips", f"{storage}/eval.parquet",
-                            "--language", "${{inputs.language}}",
+                            "--language=${{inputs.language}}",
                             "--output", f"{storage}/before.jsonl"], check=True)
 
       train:
@@ -123,9 +123,9 @@ blocks:
             storage = os.environ["WORKFLOW_STORAGE"]
             subprocess.run([sys.executable, f"{storage}/examples/workflows/fine-tune-speech-model/train.py",
                             "--model", f"{storage}/model", "--train", f"{storage}/train.parquet",
-                            "--language", "${{inputs.language}}", "--steps", "${{inputs.steps}}",
-                            "--batch-size", "${{inputs.batch_size}}",
-                            "--learning-rate", "${{inputs.learning_rate}}",
+                            "--language=${{inputs.language}}", "--steps=${{inputs.steps}}",
+                            "--batch-size=${{inputs.batch_size}}",
+                            "--learning-rate=${{inputs.learning_rate}}",
                             "--output", f"{storage}/fine-tuned"], check=True)
 
       transcribe_after:
@@ -141,7 +141,7 @@ blocks:
             storage = os.environ["WORKFLOW_STORAGE"]
             subprocess.run([sys.executable, f"{storage}/examples/workflows/fine-tune-speech-model/transcribe.py",
                             "--model", f"{storage}/fine-tuned", "--clips", f"{storage}/eval.parquet",
-                            "--language", "${{inputs.language}}",
+                            "--language=${{inputs.language}}",
                             "--output", f"{storage}/after.jsonl"], check=True)
 
       score:

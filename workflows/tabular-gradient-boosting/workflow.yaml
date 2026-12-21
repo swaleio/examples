@@ -68,8 +68,8 @@ blocks:
             subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
                             "-r", f"{examples}/workflows/tabular-gradient-boosting/requirements.txt"], check=True)
             subprocess.run([sys.executable, f"{examples}/workflows/tabular-gradient-boosting/train.py",
-                            "--train", f"{storage}/train.parquet", "--target", "${{inputs.target}}",
-                            "--task", "${{inputs.task}}", "--output", f"{storage}/model"],
+                            "--train", f"{storage}/train.parquet", "--target=${{inputs.target}}",
+                            "--task=${{inputs.task}}", "--output", f"{storage}/model"],
                            env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
 
       evaluate:

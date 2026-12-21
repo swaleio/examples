@@ -10,7 +10,10 @@ release declares and every input it requires, and runs a definition that needs a
 GPU on a GPU compute type and a CPU definition on a CPU one. A release is read
 from the catalog's tag <definition>/<version>. A workflow reads files of this
 repository only from its own directory, and every file it names there must exist.
-Every Python script must compile, and every workflow directory needs a README.md.
+An option whose value starts with an expression takes it in the same argument, as
+"--name=${{ ... }}", since the value could start with a dash and then be read as
+another option. Every Python script must compile, and every workflow directory
+needs a README.md.
 """
 
 import argparse
@@ -29,6 +32,8 @@ NAME_RE = re.compile(r"^[A-Za-z0-9 ._-]{1,100}$")
 EXPR_RE = re.compile(r"\$\{\{\s*(.*?)\s*\}\}")
 # A path in the clone of this repository, as {examples}/... or {storage}/examples/...
 REPO_PATH_RE = re.compile(r"(?:\{examples\}|\}/examples)/([^\s\"',)]+)")
+# An option followed by an expression as its own argument, in a Python list or a shell command.
+SPLIT_OPTION_RE = re.compile(r"(?<![\w-])(--[A-Za-z0-9][A-Za-z0-9-]*)(?:\",\s*f?\"|\s+[\"']?)(\$\{\{.*?\}\})")
 
 
 def load_definition(catalog, name, version):
@@ -124,6 +129,9 @@ def check_workflow(path, catalog):
         for ref in re.findall(r"\btasks\.([A-Za-z0-9_-]+)\.", expr):
             if ref not in all_tasks:
                 errors.append(f"expression {expr!r} reads unknown task {ref!r}")
+    for option, value in SPLIT_OPTION_RE.findall(path.read_text(encoding="utf-8")):
+        errors.append(f"passes {value} to {option} as an argument of its own; write \"{option}={value}\" "
+                      "so a value starting with a dash is not read as another option")
     own = path.parent.name
     for ref in sorted(set(REPO_PATH_RE.findall(path.read_text(encoding="utf-8")))):
         if not ref.startswith(f"workflows/{own}/"):

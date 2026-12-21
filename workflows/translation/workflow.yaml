@@ -86,7 +86,7 @@ blocks:
             subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--target", "/tmp/deps",
                             "-r", f"{examples}/workflows/translation/requirements.txt"], check=True)
             subprocess.run([sys.executable, f"{examples}/workflows/translation/preprocess.py",
-                            "--model", f"{storage}/base-model", "--prefix", "${{inputs.prefix}}",
+                            "--model", f"{storage}/base-model", "--prefix=${{inputs.prefix}}",
                             "--source-max-length", "256", "--target-max-length", "256",
                             "--train", f"{storage}/train.parquet", "--eval", f"{storage}/eval.parquet",
                             "--output", f"{storage}/tokenized"],
@@ -105,7 +105,7 @@ blocks:
             storage = os.environ["WORKFLOW_STORAGE"]
             subprocess.run([sys.executable, f"{storage}/examples/workflows/translation/train.py",
                             "--model", f"{storage}/base-model", "--data", f"{storage}/tokenized",
-                            "--epochs", "${{inputs.epochs}}", "--learning-rate", "2e-5",
+                            "--epochs=${{inputs.epochs}}", "--learning-rate", "2e-5",
                             "--output", f"{storage}/model"], check=True)
 
       generate:
@@ -121,7 +121,7 @@ blocks:
             storage = os.environ["WORKFLOW_STORAGE"]
             subprocess.run([sys.executable, f"{storage}/examples/workflows/translation/generate.py",
                             "--model", f"{storage}/model", "--eval", f"{storage}/eval.parquet",
-                            "--prefix", "${{inputs.prefix}}", "--source-max-length", "256",
+                            "--prefix=${{inputs.prefix}}", "--source-max-length", "256",
                             "--max-new-tokens", "256", "--output", f"{storage}/predictions.parquet"], check=True)
 
       score:

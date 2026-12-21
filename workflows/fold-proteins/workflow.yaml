@@ -157,8 +157,8 @@ blocks:
             os.makedirs(f"{storage}/confidence", exist_ok=True)
             subprocess.run([sys.executable, f"{storage}/examples/workflows/fold-proteins/fold.py",
                             "--model", f"{storage}/model", "--proteins", f"{storage}/proteins.jsonl",
-                            "--shard", "${{tasks.each_shard.for_each.index}}", "--shards", str(shards),
-                            "--chunk-size", "${{inputs.chunk_size}}",
+                            "--shard=${{tasks.each_shard.for_each.index}}", "--shards", str(shards),
+                            "--chunk-size=${{inputs.chunk_size}}",
                             "--structures", f"{storage}/structures",
                             "--output", f"{storage}/confidence/${{tasks.each_shard.for_each.index}}.jsonl"],
                            check=True)

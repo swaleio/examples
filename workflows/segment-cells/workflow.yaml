@@ -168,10 +168,10 @@ blocks:
             environment = {**os.environ, "PYTHONPATH": f"{storage}/packages",
                            "INSTANSEG_BIOIMAGEIO_PATH": f"{storage}/models"}
             subprocess.run([sys.executable, f"{storage}/examples/workflows/segment-cells/segment_cells.py",
-                            "--model", "${{inputs.model}}", "--images", f"{storage}/images",
-                            "--pattern", "${{inputs.pattern}}",
-                            "--shard", "${{tasks.each_shard.for_each.index}}", "--shards", str(shards),
-                            "--overlays", "${{inputs.overlays_per_shard}}",
+                            "--model=${{inputs.model}}", "--images", f"{storage}/images",
+                            "--pattern=${{inputs.pattern}}",
+                            "--shard=${{tasks.each_shard.for_each.index}}", "--shards", str(shards),
+                            "--overlays=${{inputs.overlays_per_shard}}",
                             "--overlay-dir", f"{storage}/overlays",
                             "--output", f"{storage}/cells/${{tasks.each_shard.for_each.index}}.jsonl"],
                            env=environment, check=True)

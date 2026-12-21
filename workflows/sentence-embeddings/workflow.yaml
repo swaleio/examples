@@ -81,7 +81,7 @@ blocks:
                             "-r", f"{examples}/workflows/sentence-embeddings/requirements.txt"], check=True)
             subprocess.run([sys.executable, f"{examples}/workflows/sentence-embeddings/train.py",
                             "--model", f"{storage}/base-model", "--pairs", f"{storage}/train-pairs.parquet",
-                            "--epochs", "${{inputs.epochs}}", "--output", f"{storage}/model"],
+                            "--epochs=${{inputs.epochs}}", "--output", f"{storage}/model"],
                            env={**os.environ, "PYTHONPATH": "/tmp/deps"}, check=True)
 
       embed_base:

@@ -199,7 +199,7 @@ blocks:
             subprocess.run([sys.executable, f"{storage}/examples/workflows/document-to-audio-episode/speak.py",
                             "--model", f"{storage}/voice",
                             "--script", f"{storage}/parts/{part:03d}.txt",
-                            "--audio-tokens", "${{inputs.audio_tokens}}",
+                            "--audio-tokens=${{inputs.audio_tokens}}",
                             "--seed", str(int("${{inputs.seed}}") + part),
                             "--output", f"{storage}/audio/part-{part:03d}.wav"],
                            check=True)
