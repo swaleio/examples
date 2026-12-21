@@ -26,7 +26,7 @@ blocks:
     tasks:
       write_config:
         name: Write training config
-        uses: swaleio/bash
+        uses: swaleio/bash@5.2.37-r1
         args:
           script: |
             cat > "$WORKFLOW_STORAGE/dpo.yaml" <<EOF
@@ -49,7 +49,7 @@ blocks:
 
       fetch_base:
         name: Fetch base model
-        uses: swaleio/hf-download
+        uses: swaleio/hf-download@2.6.0
         args:
           repo: ${{inputs.model}}
           dest: ${{env.WORKFLOW_STORAGE}}/base
@@ -57,7 +57,7 @@ blocks:
 
       fetch_judge:
         name: Fetch judge
-        uses: swaleio/hf-download
+        uses: swaleio/hf-download@2.6.0
         args:
           repo: ${{inputs.judge}}
           dest: ${{env.WORKFLOW_STORAGE}}/judge
@@ -65,7 +65,7 @@ blocks:
 
       train:
         name: Align with DPO
-        uses: swaleio/trl-dpo
+        uses: swaleio/trl-dpo@1.19.0-r1
         compute_type: a100-1
         start_on:
           - write_config
@@ -75,7 +75,7 @@ blocks:
 
       eval_requests:
         name: Write held-out requests
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         args:
           sql: |
             CREATE TABLE prompts AS
@@ -96,7 +96,7 @@ blocks:
 
       answer_base:
         name: Answer with the base model
-        uses: swaleio/vllm-batch
+        uses: swaleio/vllm-batch@0.34.0-r1
         compute_type: a100-1
         start_on:
           - fetch_base
@@ -108,7 +108,7 @@ blocks:
 
       answer_aligned:
         name: Answer with the aligned model
-        uses: swaleio/vllm-batch
+        uses: swaleio/vllm-batch@0.34.0-r1
         compute_type: a100-1
         start_on:
           - train
@@ -120,7 +120,7 @@ blocks:
 
       judge_requests:
         name: Write judge requests
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - answer_base
           - answer_aligned
@@ -151,7 +151,7 @@ blocks:
 
       judge:
         name: Judge
-        uses: swaleio/vllm-batch
+        uses: swaleio/vllm-batch@0.34.0-r1
         compute_type: a100-1
         start_on:
           - fetch_judge
@@ -163,7 +163,7 @@ blocks:
 
       win_rate:
         name: Win rate
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - judge
         args:
@@ -192,7 +192,7 @@ blocks:
     tasks:
       upload_model:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload
+        uses: swaleio/hf-upload@2.6.0
         args:
           repo: ${{inputs.hub_repo}}
           source: ${{env.WORKFLOW_STORAGE}}/aligned

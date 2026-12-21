@@ -20,7 +20,7 @@ blocks:
     tasks:
       fetch_model:
         name: Fetch whisper model
-        uses: swaleio/hf-download
+        uses: swaleio/hf-download@2.6.0
         args:
           repo: ggerganov/whisper.cpp
           include: ${{inputs.whisper_model}}
@@ -36,7 +36,7 @@ blocks:
 
       collect:
         name: Collect transcripts
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - each_file
         args:
@@ -59,7 +59,7 @@ blocks:
     tasks:
       to_wav:
         name: Convert to 16 kHz WAV
-        uses: swaleio/ffmpeg
+        uses: swaleio/ffmpeg@7.1.5-r2
         args:
           script: |
             set -euo pipefail
@@ -68,7 +68,7 @@ blocks:
               -vn -ac 1 -ar 16000 -c:a pcm_s16le "$WORKFLOW_STORAGE/wav/${{tasks.each_file.for_each.index}}.wav"
       transcribe:
         name: Transcribe
-        uses: swaleio/whisper-cpp
+        uses: swaleio/whisper-cpp@1.9.6-r2
         compute_type: a100-1
         start_on:
           - to_wav

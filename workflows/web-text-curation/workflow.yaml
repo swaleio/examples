@@ -23,7 +23,7 @@ blocks:
     tasks:
       fetch_scripts:
         name: Fetch the example scripts
-        uses: swaleio/git-clone
+        uses: swaleio/git-clone@2.56.1-r1
         args:
           repository_url: https://github.com/swaleio/examples.git
           revision: ${{inputs.examples_ref}}
@@ -31,7 +31,7 @@ blocks:
 
       install:
         name: Install the packages once
-        uses: swaleio/python-3-13
+        uses: swaleio/python-3-13@3.13.18-r5
         start_on:
           - fetch_scripts
         args:
@@ -46,7 +46,7 @@ blocks:
 
       read:
         name: Read the documents
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         args:
           sql: |
             COPY (SELECT id, text FROM '${{inputs.data}}' LIMIT ${{inputs.documents}})
@@ -56,7 +56,7 @@ blocks:
 
       quality:
         name: Quality filters
-        uses: swaleio/python-3-13
+        uses: swaleio/python-3-13@3.13.18-r5
         start_on:
           - install
           - read
@@ -72,7 +72,7 @@ blocks:
 
       signatures:
         name: MinHash signatures
-        uses: swaleio/python-3-13
+        uses: swaleio/python-3-13@3.13.18-r5
         start_on:
           - quality
         args:
@@ -87,7 +87,7 @@ blocks:
 
       buckets:
         name: MinHash buckets
-        uses: swaleio/python-3-13
+        uses: swaleio/python-3-13@3.13.18-r5
         start_on:
           - signatures
         args:
@@ -102,7 +102,7 @@ blocks:
 
       clusters:
         name: Near-duplicate clusters
-        uses: swaleio/python-3-13
+        uses: swaleio/python-3-13@3.13.18-r5
         start_on:
           - buckets
         args:
@@ -117,7 +117,7 @@ blocks:
 
       dedup:
         name: Drop near-duplicates
-        uses: swaleio/python-3-13
+        uses: swaleio/python-3-13@3.13.18-r5
         start_on:
           - clusters
         args:
@@ -132,7 +132,7 @@ blocks:
 
       report:
         name: Count what each stage kept
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - dedup
         args:
@@ -156,7 +156,7 @@ blocks:
     tasks:
       upload_text:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload
+        uses: swaleio/hf-upload@2.6.0
         args:
           repo: ${{inputs.hub_repo}}
           repo_type: dataset

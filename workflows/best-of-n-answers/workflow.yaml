@@ -47,7 +47,7 @@ blocks:
     tasks:
       fetch_scripts:
         name: Fetch the example scripts
-        uses: swaleio/git-clone
+        uses: swaleio/git-clone@2.56.1-r1
         args:
           repository_url: https://github.com/swaleio/examples.git
           revision: ${{inputs.examples_ref}}
@@ -55,7 +55,7 @@ blocks:
 
       fetch_model:
         name: Fetch the chat model
-        uses: swaleio/hf-download
+        uses: swaleio/hf-download@2.6.0
         args:
           repo: ${{inputs.model}}
           dest: ${{env.WORKFLOW_STORAGE}}/model
@@ -63,7 +63,7 @@ blocks:
 
       fetch_reward_model:
         name: Fetch the reward model
-        uses: swaleio/hf-download
+        uses: swaleio/hf-download@2.6.0
         args:
           repo: ${{inputs.reward_model}}
           dest: ${{env.WORKFLOW_STORAGE}}/reward-model
@@ -71,7 +71,7 @@ blocks:
 
       prepare:
         name: Write the questions and the requests
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         args:
           sql: |
             CREATE TABLE asked AS
@@ -98,7 +98,7 @@ blocks:
 
       answer:
         name: Answer every question several times
-        uses: swaleio/vllm-batch
+        uses: swaleio/vllm-batch@0.34.0-r1
         compute_type: a100-1
         start_on:
           - fetch_model
@@ -110,7 +110,7 @@ blocks:
 
       score:
         name: Score every answer
-        uses: swaleio/transformers
+        uses: swaleio/transformers@5.26.0
         compute_type: a100-1
         start_on:
           - fetch_scripts
@@ -129,7 +129,7 @@ blocks:
 
       measure:
         name: Measure what keeping the best is worth
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - score
         args:
@@ -188,7 +188,7 @@ blocks:
     tasks:
       upload_answers:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload
+        uses: swaleio/hf-upload@2.6.0
         args:
           repo: ${{inputs.hub_repo}}
           repo_type: dataset

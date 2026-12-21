@@ -29,7 +29,7 @@ blocks:
     tasks:
       fetch_scripts:
         name: Fetch the example scripts
-        uses: swaleio/git-clone
+        uses: swaleio/git-clone@2.56.1-r1
         args:
           repository_url: https://github.com/swaleio/examples.git
           revision: ${{inputs.examples_ref}}
@@ -37,7 +37,7 @@ blocks:
 
       prepare:
         name: Prepare the corpus, the queries and the labels
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         args:
           sql: |
             CREATE TABLE labels AS
@@ -70,7 +70,7 @@ blocks:
 
       rank:
         name: Rank the models
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - each_model
         args:
@@ -88,7 +88,7 @@ blocks:
     tasks:
       serve:
         name: Serve the model
-        uses: swaleio/tei-serve
+        uses: swaleio/tei-serve@1.10.1-r1
         compute_type: a100-1
         terminate_on:
           - embed_corpus
@@ -99,7 +99,7 @@ blocks:
 
       wait_ready:
         name: Wait for the server
-        uses: swaleio/http-request
+        uses: swaleio/http-request@8.14.1-r1
         start_on:
           - serve
         args:
@@ -110,7 +110,7 @@ blocks:
 
       embed_corpus:
         name: Embed the documents
-        uses: swaleio/python-3-13
+        uses: swaleio/python-3-13@3.13.18-r5
         start_on:
           - wait_ready
         args:
@@ -126,7 +126,7 @@ blocks:
 
       embed_queries:
         name: Embed the queries
-        uses: swaleio/python-3-13
+        uses: swaleio/python-3-13@3.13.18-r5
         start_on:
           - wait_ready
         args:
@@ -142,7 +142,7 @@ blocks:
 
       score:
         name: Score this model's results
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - embed_corpus
           - embed_queries

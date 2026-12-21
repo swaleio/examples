@@ -38,7 +38,7 @@ blocks:
     tasks:
       fetch_scripts:
         name: Fetch the example scripts
-        uses: swaleio/git-clone
+        uses: swaleio/git-clone@2.56.1-r1
         args:
           repository_url: https://github.com/swaleio/examples.git
           revision: ${{inputs.examples_ref}}
@@ -46,7 +46,7 @@ blocks:
 
       pull_saved:
         name: Pull the saved model
-        uses: swaleio/swale-pull
+        uses: swaleio/swale-pull@1.5.0
         args:
           target: ${{env.WORKFLOW_PROJECT_NAME}}/${{inputs.repository}}:best
           dest: ${{env.WORKFLOW_STORAGE}}/saved
@@ -56,7 +56,7 @@ blocks:
 
       split:
         name: Split the rows
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         args:
           sql: |
             CREATE TABLE source AS SELECT * FROM '${{inputs.data}}';
@@ -81,7 +81,7 @@ blocks:
 
       compare:
         name: Compare with the saved model
-        uses: swaleio/python-3-13
+        uses: swaleio/python-3-13@3.13.18-r5
         start_on:
           - pull_saved
           - each_candidate
@@ -111,7 +111,7 @@ blocks:
     tasks:
       train:
         name: Train a candidate
-        uses: swaleio/python-3-13
+        uses: swaleio/python-3-13@3.13.18-r5
         args:
           script: |
             import os, subprocess, sys
@@ -132,7 +132,7 @@ blocks:
     tasks:
       push_best:
         name: Replace the saved model
-        uses: swaleio/swale-push
+        uses: swaleio/swale-push@1.5.0
         args:
           target: ${{env.WORKFLOW_PROJECT_NAME}}/${{inputs.repository}}:best
           source: ${{env.WORKFLOW_STORAGE}}/winner
@@ -141,7 +141,7 @@ blocks:
 
       push_history:
         name: Keep a copy under this run's own tag
-        uses: swaleio/swale-push
+        uses: swaleio/swale-push@1.5.0
         start_on:
           - push_best
         args:

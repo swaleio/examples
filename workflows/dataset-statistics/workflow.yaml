@@ -29,7 +29,7 @@ blocks:
     tasks:
       profile:
         name: Profile
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         args:
           sql: |
             CREATE TABLE source AS SELECT * FROM '${{inputs.dataset}}';
@@ -45,7 +45,7 @@ blocks:
 
       filter_and_pack:
         name: Filter and re-pack
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - profile
         args:
@@ -79,7 +79,7 @@ blocks:
     tasks:
       upload_files:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload
+        uses: swaleio/hf-upload@2.6.0
         args:
           repo: ${{inputs.hub_repo}}
           repo_type: dataset

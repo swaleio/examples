@@ -29,7 +29,7 @@ blocks:
     tasks:
       model:
         name: Fetch model
-        uses: swaleio/hf-download
+        uses: swaleio/hf-download@2.6.0
         args:
           repo: ${{inputs.model}}
           dest: ${{env.WORKFLOW_STORAGE}}/model
@@ -37,7 +37,7 @@ blocks:
 
       requests:
         name: Write requests
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         args:
           sql: |
             CREATE TABLE prompts AS
@@ -57,7 +57,7 @@ blocks:
 
       generate:
         name: Generate
-        uses: swaleio/vllm-batch
+        uses: swaleio/vllm-batch@0.34.0-r1
         compute_type: a100-1
         start_on:
           - model
@@ -69,7 +69,7 @@ blocks:
 
       collect:
         name: Collect answers
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - generate
         args:
@@ -96,7 +96,7 @@ blocks:
     tasks:
       upload_answers:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload
+        uses: swaleio/hf-upload@2.6.0
         args:
           repo: ${{inputs.hub_repo}}
           repo_type: dataset

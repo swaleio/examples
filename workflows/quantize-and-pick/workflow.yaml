@@ -23,7 +23,7 @@ blocks:
     tasks:
       fetch:
         name: Fetch the model
-        uses: swaleio/hf-download
+        uses: swaleio/hf-download@2.6.0
         args:
           repo: ${{inputs.model}}
           dest: ${{env.WORKFLOW_STORAGE}}/hf
@@ -31,7 +31,7 @@ blocks:
 
       text:
         name: Write the measuring text
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         args:
           sql: |
             COPY (SELECT question || ' ' || answer
@@ -40,13 +40,13 @@ blocks:
 
       make_dirs:
         name: Make output folders
-        uses: swaleio/bash
+        uses: swaleio/bash@5.2.37-r1
         args:
           script: mkdir -p "$WORKFLOW_STORAGE/gguf" "$WORKFLOW_STORAGE/logs" "$WORKFLOW_STORAGE/release"
 
       convert:
         name: Convert to a 16-bit GGUF file
-        uses: swaleio/llamacpp-convert
+        uses: swaleio/llamacpp-convert@b13043
         start_on:
           - fetch
           - make_dirs
@@ -56,7 +56,7 @@ blocks:
 
       measure_16bit:
         name: Measure the 16-bit file
-        uses: swaleio/llamacpp-perplexity
+        uses: swaleio/llamacpp-perplexity@b13043
         compute_type: a100-1
         start_on:
           - convert
@@ -77,7 +77,7 @@ blocks:
 
       pick:
         name: Pick the preset
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - measure_16bit
           - each_preset
@@ -107,7 +107,7 @@ blocks:
 
       stage:
         name: Stage the chosen file
-        uses: swaleio/bash
+        uses: swaleio/bash@5.2.37-r1
         start_on:
           - pick
         args:
@@ -130,14 +130,14 @@ blocks:
     tasks:
       quantize:
         name: Quantize
-        uses: swaleio/llamacpp-quantize
+        uses: swaleio/llamacpp-quantize@b13043
         args:
           input_gguf: ${{env.WORKFLOW_STORAGE}}/gguf/model-16bit.gguf
           output_gguf: ${{env.WORKFLOW_STORAGE}}/gguf/model-${{tasks.each_preset.for_each.item}}.gguf
           preset: ${{tasks.each_preset.for_each.item}}
       measure:
         name: Measure perplexity
-        uses: swaleio/llamacpp-perplexity
+        uses: swaleio/llamacpp-perplexity@b13043
         compute_type: a100-1
         start_on:
           - quantize
@@ -147,7 +147,7 @@ blocks:
           log_file: ${{env.WORKFLOW_STORAGE}}/logs/${{tasks.each_preset.for_each.item}}.log
       bench:
         name: Benchmark speed
-        uses: swaleio/llamacpp-bench
+        uses: swaleio/llamacpp-bench@b13043
         compute_type: a100-1
         start_on:
           - quantize
@@ -158,7 +158,7 @@ blocks:
     tasks:
       upload_gguf:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload
+        uses: swaleio/hf-upload@2.6.0
         args:
           repo: ${{inputs.hub_repo}}
           source: ${{env.WORKFLOW_STORAGE}}/release

@@ -29,7 +29,7 @@ blocks:
     tasks:
       write_configs:
         name: Write training configs
-        uses: swaleio/bash
+        uses: swaleio/bash@5.2.37-r1
         args:
           script: |
             for run in a b; do
@@ -55,7 +55,7 @@ blocks:
 
       train_a:
         name: Fine-tune A
-        uses: swaleio/trl-sft
+        uses: swaleio/trl-sft@1.19.0-r1
         compute_type: a100-1
         start_on:
           - write_configs
@@ -65,7 +65,7 @@ blocks:
 
       train_b:
         name: Fine-tune B
-        uses: swaleio/trl-sft
+        uses: swaleio/trl-sft@1.19.0-r1
         compute_type: a100-1
         start_on:
           - write_configs
@@ -75,7 +75,7 @@ blocks:
 
       evaluate_a:
         name: Evaluate A
-        uses: swaleio/lm-eval
+        uses: swaleio/lm-eval@0.4.13-r1
         compute_type: a100-1
         start_on:
           - train_a
@@ -86,7 +86,7 @@ blocks:
 
       evaluate_b:
         name: Evaluate B
-        uses: swaleio/lm-eval
+        uses: swaleio/lm-eval@0.4.13-r1
         compute_type: a100-1
         start_on:
           - train_b
@@ -97,7 +97,7 @@ blocks:
 
       compare:
         name: Compare
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - evaluate_a
           - evaluate_b

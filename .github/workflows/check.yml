@@ -1,8 +1,8 @@
 name: Check workflows
 
-# Checks every example workflow against the task definitions on the catalog's
-# main branch: keys, compute types, the inputs each task passes, and that every
-# script compiles.
+# Checks every example workflow against the task-definition releases it pins:
+# keys, compute types, the inputs each task passes, and that every script
+# compiles.
 
 on:
   pull_request:
@@ -24,6 +24,8 @@ jobs:
         with:
           repository: swaleio/task-definitions
           path: catalog
+          # Every release is a tag, so the checker reads the release each task pins.
+          fetch-depth: 0
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:

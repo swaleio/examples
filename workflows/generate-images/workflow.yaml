@@ -50,7 +50,7 @@ blocks:
     tasks:
       fetch_scripts:
         name: Fetch the example scripts
-        uses: swaleio/git-clone
+        uses: swaleio/git-clone@2.56.1-r1
         args:
           repository_url: https://github.com/swaleio/examples.git
           revision: ${{inputs.examples_ref}}
@@ -58,7 +58,7 @@ blocks:
 
       fetch_model:
         name: Fetch the image model
-        uses: swaleio/hf-download
+        uses: swaleio/hf-download@2.6.0
         args:
           repo: ${{inputs.model}}
           include: ${{inputs.model_files}}
@@ -67,7 +67,7 @@ blocks:
 
       fetch_judge:
         name: Fetch the judge
-        uses: swaleio/hf-download
+        uses: swaleio/hf-download@2.6.0
         args:
           repo: ${{inputs.judge}}
           dest: ${{env.WORKFLOW_STORAGE}}/judge
@@ -75,7 +75,7 @@ blocks:
 
       prepare:
         name: Pick the prompts
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         args:
           sql: |
             COPY (
@@ -98,7 +98,7 @@ blocks:
 
       judge_requests:
         name: Write one judge request per image
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - each_shard
         args:
@@ -128,7 +128,7 @@ blocks:
 
       judge:
         name: Score the images
-        uses: swaleio/vllm-batch
+        uses: swaleio/vllm-batch@0.34.0-r1
         compute_type: a100-1
         start_on:
           - fetch_judge
@@ -140,7 +140,7 @@ blocks:
 
       pick:
         name: Keep the best image per prompt
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - judge
         args:
@@ -178,7 +178,7 @@ blocks:
     tasks:
       generate:
         name: Generate images
-        uses: swaleio/transformers
+        uses: swaleio/transformers@5.26.0
         compute_type: a100-1
         args:
           script: |
@@ -203,7 +203,7 @@ blocks:
     tasks:
       upload_best:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload
+        uses: swaleio/hf-upload@2.6.0
         args:
           repo: ${{inputs.hub_repo}}
           repo_type: dataset

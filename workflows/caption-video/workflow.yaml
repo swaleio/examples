@@ -20,7 +20,7 @@ blocks:
     tasks:
       fetch_model:
         name: Fetch model
-        uses: swaleio/hf-download
+        uses: swaleio/hf-download@2.6.0
         args:
           repo: ${{inputs.model}}
           dest: ${{env.WORKFLOW_STORAGE}}/model
@@ -28,7 +28,7 @@ blocks:
 
       frames:
         name: Extract frames
-        uses: swaleio/ffmpeg
+        uses: swaleio/ffmpeg@7.1.5-r2
         args:
           script: |
             set -euo pipefail
@@ -40,7 +40,7 @@ blocks:
 
       requests:
         name: Write caption requests
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - frames
         args:
@@ -65,7 +65,7 @@ blocks:
 
       caption:
         name: Caption frames
-        uses: swaleio/vllm-batch
+        uses: swaleio/vllm-batch@0.34.0-r1
         compute_type: a100-1
         start_on:
           - fetch_model
@@ -77,7 +77,7 @@ blocks:
 
       collect:
         name: Collect captions
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - caption
         args:
@@ -103,7 +103,7 @@ blocks:
 
       summarize:
         name: Summarize video
-        uses: swaleio/vllm-batch
+        uses: swaleio/vllm-batch@0.34.0-r1
         compute_type: a100-1
         start_on:
           - collect
@@ -114,7 +114,7 @@ blocks:
 
       show:
         name: Show summary
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - summarize
         args:

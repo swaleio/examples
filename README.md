@@ -13,6 +13,10 @@ repository. Those workflows clone this repository at the branch, tag or full
 commit SHA their `examples_ref` input names, `main` by default; pin a commit's
 full SHA to keep a workflow's scripts fixed.
 
+Each task names the task definition release it was checked with, as
+`swaleio/<name>@<version>`. A workflow you add keeps those releases until you
+update it from a newer copy of its file with `swale workflow update --file`.
+
 ## Running a workflow
 
 1. Clone this repository, or download a workflow's `workflow.yaml`, and add it

@@ -29,7 +29,7 @@ blocks:
     tasks:
       fetch_model:
         name: Fetch model
-        uses: swaleio/hf-download
+        uses: swaleio/hf-download@2.6.0
         args:
           repo: ${{inputs.model}}
           dest: ${{env.WORKFLOW_STORAGE}}/model
@@ -37,7 +37,7 @@ blocks:
 
       fetch_judge:
         name: Fetch judge
-        uses: swaleio/hf-download
+        uses: swaleio/hf-download@2.6.0
         args:
           repo: ${{inputs.judge}}
           dest: ${{env.WORKFLOW_STORAGE}}/judge
@@ -45,7 +45,7 @@ blocks:
 
       requests:
         name: Write answer requests
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         args:
           sql: |
             CREATE TABLE prompts AS
@@ -63,7 +63,7 @@ blocks:
 
       answer:
         name: Answer
-        uses: swaleio/vllm-batch
+        uses: swaleio/vllm-batch@0.34.0-r1
         compute_type: a100-1
         start_on:
           - fetch_model
@@ -75,7 +75,7 @@ blocks:
 
       judge_requests:
         name: Write judge requests
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - answer
         args:
@@ -99,7 +99,7 @@ blocks:
 
       judge:
         name: Judge
-        uses: swaleio/vllm-batch
+        uses: swaleio/vllm-batch@0.34.0-r1
         compute_type: a100-1
         start_on:
           - fetch_judge
@@ -111,7 +111,7 @@ blocks:
 
       summarize:
         name: Summarize scores
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - judge
         args:

@@ -1,20 +1,21 @@
 """Checks every example workflow against the Swale task-definition catalog.
 
-  python tools/check_workflows.py --catalog <path to a checkout of swaleio/task-definitions>
+  python tools/check_workflows.py --catalog <path to a clone of swaleio/task-definitions, with its tags>
 
 For each workflows/<name>/workflow.yaml it checks that the file parses, uses only
 the keys the workflow syntax allows, has a description of at most 160 characters,
-names compute types Swale offers, and that
-every task names a catalog definition without a version, passes only inputs that
-definition declares and every input it requires, and runs a definition that needs
-a GPU on a GPU compute type and a CPU definition on a CPU one. A workflow reads
-files of this repository only from its own directory, and every file it names
-there must exist. Every Python script must compile, and every workflow directory
-needs a README.md.
+names compute types Swale offers, and that every task names a released version of
+a catalog definition, as swaleio/<definition>@<version>, passes only inputs that
+release declares and every input it requires, and runs a definition that needs a
+GPU on a GPU compute type and a CPU definition on a CPU one. A release is read
+from the catalog's tag <definition>/<version>. A workflow reads files of this
+repository only from its own directory, and every file it names there must exist.
+Every Python script must compile, and every workflow directory needs a README.md.
 """
 
 import argparse
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -30,11 +31,12 @@ EXPR_RE = re.compile(r"\$\{\{\s*(.*?)\s*\}\}")
 REPO_PATH_RE = re.compile(r"(?:\{examples\}|\}/examples)/([^\s\"',)]+)")
 
 
-def load_definition(catalog, name):
-    path = Path(catalog) / "tasks" / name / "task.md"
-    if not path.is_file():
+def load_definition(catalog, name, version):
+    shown = subprocess.run(["git", "-C", str(catalog), "show", f"refs/tags/{name}/{version}:tasks/{name}/task.md"],
+                           capture_output=True, text=True, encoding="utf-8")
+    if shown.returncode != 0:
         return None
-    text = path.read_text(encoding="utf-8")
+    text = shown.stdout
     front = yaml.safe_load(text.split("---", 2)[1])
     compute = re.search(r"## Compute\s+\*\*(GPU required|GPU recommended|CPU)\.\*\*", text)
     front["_compute"] = compute.group(1) if compute else None
@@ -93,13 +95,13 @@ def check_workflow(path, catalog):
                     errors.append(f"{where}: names block {target!r}, which does not exist")
             continue
         uses = str(task.get("uses", ""))
-        m = re.match(r"^swaleio/([A-Za-z0-9_-]+)$", uses)
+        m = re.match(r"^swaleio/([A-Za-z0-9_-]+)@([^\s@/]+)$", uses)
         if not m:
-            errors.append(f"{where}: uses {uses!r} must be swaleio/<definition> without a version")
+            errors.append(f"{where}: uses {uses!r} must be swaleio/<definition>@<version>")
             continue
-        definition = load_definition(catalog, m.group(1))
+        definition = load_definition(catalog, m.group(1), m.group(2))
         if definition is None:
-            errors.append(f"{where}: no catalog definition {m.group(1)!r}")
+            errors.append(f"{where}: the catalog has no release {m.group(2)!r} of {m.group(1)!r}")
             continue
         declared = definition.get("inputs") or {}
         args = task.get("args") or {}
@@ -133,7 +135,7 @@ def check_workflow(path, catalog):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--catalog", required=True, help="checkout of swaleio/task-definitions")
+    p.add_argument("--catalog", required=True, help="clone of swaleio/task-definitions, with its tags")
     args = p.parse_args()
     root = Path(__file__).resolve().parent.parent
     failures = 0

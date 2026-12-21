@@ -20,7 +20,7 @@ blocks:
     tasks:
       make_dirs:
         name: Make output folders
-        uses: swaleio/bash
+        uses: swaleio/bash@5.2.37-r1
         args:
           script: mkdir -p "$WORKFLOW_STORAGE/scans" "$WORKFLOW_STORAGE/text"
 
@@ -34,7 +34,7 @@ blocks:
 
       collect:
         name: Collect into a dataset
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - each_scan
         args:
@@ -70,14 +70,14 @@ blocks:
     tasks:
       fetch:
         name: Fetch scan
-        uses: swaleio/http-request
+        uses: swaleio/http-request@8.14.1-r1
         args:
           url: ${{tasks.each_scan.for_each.item}}
           expected_status: "200"
           response_path: ${{env.WORKFLOW_STORAGE}}/scans/${{tasks.each_scan.for_each.index}}
       read_text:
         name: Read text
-        uses: swaleio/tesseract
+        uses: swaleio/tesseract@5.5.0
         start_on:
           - fetch
         args:
@@ -86,7 +86,7 @@ blocks:
           language: ${{inputs.language}}
       read_words:
         name: Read words with confidences
-        uses: swaleio/tesseract
+        uses: swaleio/tesseract@5.5.0
         start_on:
           - fetch
         args:
@@ -99,7 +99,7 @@ blocks:
     tasks:
       upload_dataset:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload
+        uses: swaleio/hf-upload@2.6.0
         args:
           repo: ${{inputs.hub_repo}}
           repo_type: dataset

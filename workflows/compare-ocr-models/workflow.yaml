@@ -38,7 +38,7 @@ blocks:
     tasks:
       fetch_scripts:
         name: Fetch the example scripts
-        uses: swaleio/git-clone
+        uses: swaleio/git-clone@2.56.1-r1
         args:
           repository_url: https://github.com/swaleio/examples.git
           revision: ${{inputs.examples_ref}}
@@ -46,7 +46,7 @@ blocks:
 
       fetch_benchmark:
         name: Fetch the benchmark
-        uses: swaleio/hf-download
+        uses: swaleio/hf-download@2.6.0
         args:
           repo: ${{inputs.benchmark}}
           repo_type: dataset
@@ -56,7 +56,7 @@ blocks:
 
       render:
         name: Render the pages the checks refer to
-        uses: swaleio/python-3-13
+        uses: swaleio/python-3-13@3.13.18-r5
         start_on:
           - fetch_scripts
           - fetch_benchmark
@@ -87,7 +87,7 @@ blocks:
 
       score:
         name: Score every model against the checks
-        uses: swaleio/python-3-13
+        uses: swaleio/python-3-13@3.13.18-r5
         start_on:
           - each_model
         args:
@@ -106,7 +106,7 @@ blocks:
     tasks:
       fetch_model:
         name: Fetch the model
-        uses: swaleio/hf-download
+        uses: swaleio/hf-download@2.6.0
         args:
           repo: ${{tasks.each_model.for_each.item}}
           dest: ${{env.WORKFLOW_STORAGE}}/models/${{tasks.each_model.for_each.index}}
@@ -114,7 +114,7 @@ blocks:
 
       requests:
         name: Write one request per page
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         args:
           sql: |
             COPY (
@@ -133,7 +133,7 @@ blocks:
 
       read:
         name: Read the pages
-        uses: swaleio/vllm-batch
+        uses: swaleio/vllm-batch@0.34.0-r1
         compute_type: a100-1
         start_on:
           - fetch_model
@@ -145,7 +145,7 @@ blocks:
 
       collect:
         name: Write this model's readings where the scorer looks
-        uses: swaleio/python-3-13
+        uses: swaleio/python-3-13@3.13.18-r5
         start_on:
           - read
         args:

@@ -20,7 +20,7 @@ blocks:
     tasks:
       prepare:
         name: Prepare prompts and solutions
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         args:
           sql: |
             -- RLOO reads a prompt column of chat messages; accuracy_reward compares each
@@ -35,7 +35,7 @@ blocks:
 
       write_config:
         name: Write training config
-        uses: swaleio/bash
+        uses: swaleio/bash@5.2.37-r1
         args:
           script: |
             cat > "$WORKFLOW_STORAGE/rloo.yaml" <<EOF
@@ -59,7 +59,7 @@ blocks:
 
       train:
         name: Train with RLOO
-        uses: swaleio/trl-rloo
+        uses: swaleio/trl-rloo@1.19.0-r2
         compute_type: a100-1
         start_on:
           - prepare
@@ -70,7 +70,7 @@ blocks:
 
       evaluate_base:
         name: Evaluate the base model
-        uses: swaleio/lm-eval
+        uses: swaleio/lm-eval@0.4.13-r1
         compute_type: a100-1
         args:
           model_dir: ${{inputs.model}}
@@ -80,7 +80,7 @@ blocks:
 
       evaluate_trained:
         name: Evaluate the trained model
-        uses: swaleio/lm-eval
+        uses: swaleio/lm-eval@0.4.13-r1
         compute_type: a100-1
         start_on:
           - train
@@ -91,7 +91,7 @@ blocks:
 
       compare:
         name: Compare
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - evaluate_base
           - evaluate_trained
@@ -117,7 +117,7 @@ blocks:
     tasks:
       upload_model:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload
+        uses: swaleio/hf-upload@2.6.0
         args:
           repo: ${{inputs.hub_repo}}
           source: ${{env.WORKFLOW_STORAGE}}/trained

@@ -29,7 +29,7 @@ blocks:
     tasks:
       fetch_scripts:
         name: Fetch the example scripts
-        uses: swaleio/git-clone
+        uses: swaleio/git-clone@2.56.1-r1
         args:
           repository_url: https://github.com/swaleio/examples.git
           revision: ${{inputs.examples_ref}}
@@ -37,7 +37,7 @@ blocks:
 
       prepare:
         name: Cut the source and choose the renditions
-        uses: swaleio/ffmpeg
+        uses: swaleio/ffmpeg@7.1.5-r2
         args:
           script: |
             set -euo pipefail
@@ -64,7 +64,7 @@ blocks:
 
       master:
         name: Write the master playlist
-        uses: swaleio/python-3-13
+        uses: swaleio/python-3-13@3.13.18-r5
         start_on:
           - fetch_scripts
           - each_height
@@ -90,7 +90,7 @@ blocks:
     tasks:
       encode:
         name: Encode and segment
-        uses: swaleio/ffmpeg
+        uses: swaleio/ffmpeg@7.1.5-r2
         args:
           script: |
             set -euo pipefail
@@ -121,7 +121,7 @@ blocks:
     tasks:
       push_package:
         name: Push the package to a Swale repository
-        uses: swaleio/swale-push
+        uses: swaleio/swale-push@1.5.0
         args:
           target: ${{env.WORKFLOW_PROJECT_NAME}}/${{inputs.repository}}
           source: ${{env.WORKFLOW_STORAGE}}/package

@@ -35,7 +35,7 @@ blocks:
     tasks:
       fetch_scripts:
         name: Fetch the example scripts
-        uses: swaleio/git-clone
+        uses: swaleio/git-clone@2.56.1-r1
         args:
           repository_url: https://github.com/swaleio/examples.git
           revision: ${{inputs.examples_ref}}
@@ -43,7 +43,7 @@ blocks:
 
       install:
         name: Install the packages once
-        uses: swaleio/python-3-13
+        uses: swaleio/python-3-13@3.13.18-r5
         start_on:
           - fetch_scripts
         args:
@@ -58,7 +58,7 @@ blocks:
 
       prepare:
         name: Prepare the documents
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         args:
           sql: |
             COPY (SELECT uid, "${{inputs.text_column}}" AS text, "${{inputs.entities_column}}" AS entities
@@ -78,7 +78,7 @@ blocks:
 
       report:
         name: Report what leaked
-        uses: swaleio/duckdb
+        uses: swaleio/duckdb@2.0.1-r1
         start_on:
           - each_shard
         args:
@@ -104,7 +104,7 @@ blocks:
     tasks:
       redact:
         name: Redact the documents
-        uses: swaleio/python-3-13
+        uses: swaleio/python-3-13@3.13.18-r5
         args:
           script: |
             import json, os, subprocess, sys
