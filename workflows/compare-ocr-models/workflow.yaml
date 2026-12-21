@@ -38,7 +38,7 @@ blocks:
     tasks:
       fetch_scripts:
         name: Fetch the example scripts
-        uses: swaleio/git-clone@2.56.1-r1
+        uses: swaleio/git-clone@2.56.1-r2
         args:
           repository_url: https://github.com/swaleio/examples.git
           revision: ${{inputs.examples_ref}}
@@ -46,7 +46,7 @@ blocks:
 
       fetch_benchmark:
         name: Fetch the benchmark
-        uses: swaleio/hf-download@2.6.0
+        uses: swaleio/hf-download@2.6.0-r1
         args:
           repo: ${{inputs.benchmark}}
           repo_type: dataset
@@ -106,7 +106,7 @@ blocks:
     tasks:
       fetch_model:
         name: Fetch the model
-        uses: swaleio/hf-download@2.6.0
+        uses: swaleio/hf-download@2.6.0-r1
         args:
           repo: ${{tasks.each_model.for_each.item}}
           dest: ${{env.WORKFLOW_STORAGE}}/models/${{tasks.each_model.for_each.index}}

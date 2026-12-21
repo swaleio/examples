@@ -62,7 +62,7 @@ blocks:
 
       encode:
         name: Encode the video
-        uses: swaleio/ffmpeg@7.1.5-r2
+        uses: swaleio/ffmpeg@7.1.6
         start_on:
           - render_chunks
         args:

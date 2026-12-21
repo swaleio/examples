@@ -23,7 +23,7 @@ blocks:
     tasks:
       write_config:
         name: Write training config
-        uses: swaleio/bash@5.2.37-r1
+        uses: swaleio/bash@5.2.37-r2
         args:
           script: |
             cat > "$WORKFLOW_STORAGE/sft.yaml" <<EOF

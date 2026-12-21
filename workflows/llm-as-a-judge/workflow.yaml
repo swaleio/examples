@@ -29,7 +29,7 @@ blocks:
     tasks:
       fetch_model:
         name: Fetch model
-        uses: swaleio/hf-download@2.6.0
+        uses: swaleio/hf-download@2.6.0-r1
         args:
           repo: ${{inputs.model}}
           dest: ${{env.WORKFLOW_STORAGE}}/model
@@ -37,7 +37,7 @@ blocks:
 
       fetch_judge:
         name: Fetch judge
-        uses: swaleio/hf-download@2.6.0
+        uses: swaleio/hf-download@2.6.0-r1
         args:
           repo: ${{inputs.judge}}
           dest: ${{env.WORKFLOW_STORAGE}}/judge

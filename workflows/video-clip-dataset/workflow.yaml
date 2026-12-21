@@ -38,7 +38,7 @@ blocks:
     tasks:
       fetch_scripts:
         name: Fetch the example scripts
-        uses: swaleio/git-clone@2.56.1-r1
+        uses: swaleio/git-clone@2.56.1-r2
         args:
           repository_url: https://github.com/swaleio/examples.git
           revision: ${{inputs.examples_ref}}
@@ -46,7 +46,7 @@ blocks:
 
       fetch_describer:
         name: Fetch the describer
-        uses: swaleio/hf-download@2.6.0
+        uses: swaleio/hf-download@2.6.0-r1
         args:
           repo: ${{inputs.describer}}
           dest: ${{env.WORKFLOW_STORAGE}}/describer
@@ -54,7 +54,7 @@ blocks:
 
       fetch_embedder:
         name: Fetch the embedder
-        uses: swaleio/hf-download@2.6.0
+        uses: swaleio/hf-download@2.6.0-r1
         args:
           repo: ${{inputs.embedder}}
           dest: ${{env.WORKFLOW_STORAGE}}/embedder
@@ -62,7 +62,7 @@ blocks:
 
       find_scenes:
         name: Fetch the video and find its scene changes
-        uses: swaleio/ffmpeg@7.1.5-r2
+        uses: swaleio/ffmpeg@7.1.6
         args:
           script: |
             set -euo pipefail
@@ -234,7 +234,7 @@ blocks:
     tasks:
       cut:
         name: Cut the clip and take a frame
-        uses: swaleio/ffmpeg@7.1.5-r2
+        uses: swaleio/ffmpeg@7.1.6
         args:
           script: |
             set -euo pipefail
@@ -256,7 +256,7 @@ blocks:
     tasks:
       upload_dataset:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload@2.6.0
+        uses: swaleio/hf-upload@2.6.0-r1
         args:
           repo: ${{inputs.hub_repo}}
           repo_type: dataset

@@ -29,7 +29,7 @@ blocks:
     tasks:
       write_configs:
         name: Write training configs
-        uses: swaleio/bash@5.2.37-r1
+        uses: swaleio/bash@5.2.37-r2
         args:
           script: |
             for run in a b; do
