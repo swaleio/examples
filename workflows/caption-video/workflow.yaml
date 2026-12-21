@@ -20,7 +20,7 @@ blocks:
     tasks:
       fetch_model:
         name: Fetch model
-        uses: swaleio/hf-download@2.6.0
+        uses: swaleio/hf-download@2.6.0-r1
         args:
           repo: ${{inputs.model}}
           dest: ${{env.WORKFLOW_STORAGE}}/model
@@ -28,7 +28,7 @@ blocks:
 
       frames:
         name: Extract frames
-        uses: swaleio/ffmpeg@7.1.5-r2
+        uses: swaleio/ffmpeg@7.1.6
         args:
           script: |
             set -euo pipefail

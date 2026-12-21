@@ -44,7 +44,7 @@ blocks:
     tasks:
       fetch_scripts:
         name: Fetch the example scripts
-        uses: swaleio/git-clone@2.56.1-r1
+        uses: swaleio/git-clone@2.56.1-r2
         args:
           repository_url: https://github.com/swaleio/examples.git
           revision: ${{inputs.examples_ref}}
@@ -52,7 +52,7 @@ blocks:
 
       fetch_detector:
         name: Fetch the detector
-        uses: swaleio/hf-download@2.6.0
+        uses: swaleio/hf-download@2.6.0-r1
         args:
           repo: ${{inputs.detector}}
           dest: ${{env.WORKFLOW_STORAGE}}/detector
@@ -60,7 +60,7 @@ blocks:
 
       fetch_tracker:
         name: Fetch the tracker
-        uses: swaleio/hf-download@2.6.0
+        uses: swaleio/hf-download@2.6.0-r1
         args:
           repo: ${{inputs.tracker}}
           dest: ${{env.WORKFLOW_STORAGE}}/tracker
@@ -68,7 +68,7 @@ blocks:
 
       take_frames:
         name: Take the frames to follow
-        uses: swaleio/ffmpeg@7.1.5-r2
+        uses: swaleio/ffmpeg@7.1.6
         args:
           script: |
             set -euo pipefail
@@ -104,7 +104,7 @@ blocks:
 
       encode:
         name: Encode the drawn frames
-        uses: swaleio/ffmpeg@7.1.5-r2
+        uses: swaleio/ffmpeg@7.1.6
         start_on:
           - track
         args:

@@ -79,7 +79,7 @@ blocks:
     tasks:
       upload_files:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload@2.6.0
+        uses: swaleio/hf-upload@2.6.0-r1
         args:
           repo: ${{inputs.hub_repo}}
           repo_type: dataset

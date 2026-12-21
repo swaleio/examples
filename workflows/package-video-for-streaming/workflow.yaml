@@ -29,7 +29,7 @@ blocks:
     tasks:
       fetch_scripts:
         name: Fetch the example scripts
-        uses: swaleio/git-clone@2.56.1-r1
+        uses: swaleio/git-clone@2.56.1-r2
         args:
           repository_url: https://github.com/swaleio/examples.git
           revision: ${{inputs.examples_ref}}
@@ -37,7 +37,7 @@ blocks:
 
       prepare:
         name: Cut the source and choose the renditions
-        uses: swaleio/ffmpeg@7.1.5-r2
+        uses: swaleio/ffmpeg@7.1.6
         args:
           script: |
             set -euo pipefail
@@ -90,7 +90,7 @@ blocks:
     tasks:
       encode:
         name: Encode and segment
-        uses: swaleio/ffmpeg@7.1.5-r2
+        uses: swaleio/ffmpeg@7.1.6
         args:
           script: |
             set -euo pipefail

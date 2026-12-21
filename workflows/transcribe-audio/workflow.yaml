@@ -20,7 +20,7 @@ blocks:
     tasks:
       fetch_model:
         name: Fetch whisper model
-        uses: swaleio/hf-download@2.6.0
+        uses: swaleio/hf-download@2.6.0-r1
         args:
           repo: ggerganov/whisper.cpp
           include: ${{inputs.whisper_model}}
@@ -59,7 +59,7 @@ blocks:
     tasks:
       to_wav:
         name: Convert to 16 kHz WAV
-        uses: swaleio/ffmpeg@7.1.5-r2
+        uses: swaleio/ffmpeg@7.1.6
         args:
           script: |
             set -euo pipefail

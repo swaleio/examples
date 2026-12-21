@@ -29,7 +29,7 @@ blocks:
     tasks:
       write_config:
         name: Write training config
-        uses: swaleio/bash@5.2.37-r1
+        uses: swaleio/bash@5.2.37-r2
         args:
           script: |
             mkdir -p "$WORKFLOW_STORAGE/gguf" "$WORKFLOW_STORAGE/release"
@@ -123,7 +123,7 @@ blocks:
     tasks:
       upload_gguf:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload@2.6.0
+        uses: swaleio/hf-upload@2.6.0-r1
         args:
           repo: ${{inputs.hub_repo}}
           source: ${{env.WORKFLOW_STORAGE}}/release

@@ -35,7 +35,7 @@ blocks:
 
       write_config:
         name: Write training config
-        uses: swaleio/bash@5.2.37-r1
+        uses: swaleio/bash@5.2.37-r2
         args:
           script: |
             cat > "$WORKFLOW_STORAGE/grpo.yaml" <<EOF
@@ -117,7 +117,7 @@ blocks:
     tasks:
       upload_model:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload@2.6.0
+        uses: swaleio/hf-upload@2.6.0-r1
         args:
           repo: ${{inputs.hub_repo}}
           source: ${{env.WORKFLOW_STORAGE}}/trained
