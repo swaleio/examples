@@ -54,9 +54,12 @@ def main():
             nuclei = np.asarray(labelled)[0, 0].astype("int32")
             measured = regionprops_table(nuclei, intensity_image=image.astype("float32"),
                                          properties=("label", "area", "centroid", "mean_intensity",
-                                                     "eccentricity", "solidity"))
+                                                     "axis_minor_length", "axis_major_length", "solidity"))
             name = os.path.basename(path)
             for index in range(len(measured["label"])):
+                # The short axis over the long one: 1 for a circle, 0.5 for a nucleus twice as long as wide.
+                major = float(measured["axis_major_length"][index])
+                roundness = float(measured["axis_minor_length"][index]) / major if major else 1.0
                 output.write(json.dumps({
                     "image": name,
                     "cell": int(measured["label"][index]),
@@ -64,7 +67,7 @@ def main():
                     "row": round(float(measured["centroid-0"][index]), 1),
                     "column": round(float(measured["centroid-1"][index]), 1),
                     "mean_brightness": round(float(measured["mean_intensity"][index]), 1),
-                    "roundness": round(float(1 - measured["eccentricity"][index]), 3),
+                    "roundness": round(roundness, 3),
                     "solidity": round(float(measured["solidity"][index]), 3),
                 }) + "\n")
             print(f"{name}: {len(measured['label'])} cells", flush=True)

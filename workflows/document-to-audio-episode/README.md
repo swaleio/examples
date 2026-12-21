@@ -29,7 +29,7 @@ list, and the run creates one voicing task per part.
 copy, so each part is a fresh reading; each one is seeded, so a rerun repeats
 it, but two parts are not guaranteed to sound like the same two people. Fewer,
 longer parts keep a voice steadier, within what the model can generate at once:
-about 3,000 tokens of audio, or twelve seconds.
+3,072 tokens of audio, about 35 seconds.
 
 ## Inputs
 
@@ -42,7 +42,7 @@ about 3,000 tokens of audio, or twelve seconds.
 | `max_characters` | `12000` | Characters of the document the writer reads. |
 | `turns` | `12` | Turns to ask for, counting each host's line as one. |
 | `turns_per_part` | `2` | Turns voiced together. |
-| `audio_tokens` | `2048` | Longest audio per part, in tokens; about 256 tokens is a second. |
+| `audio_tokens` | `3072` | Longest audio per part, in tokens; about 86 tokens is a second. |
 | `seed` | `0` | Seed of the first part; each later part adds its position. |
 | `examples_ref` | `main` | Branch, tag or full commit SHA of this repository whose scripts run. |
 
