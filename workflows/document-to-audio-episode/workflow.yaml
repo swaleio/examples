@@ -74,7 +74,7 @@ blocks:
 
       convert:
         name: Convert the document to Markdown
-        uses: swaleio/docling@2.156.0
+        uses: swaleio/docling@2.159.1
         start_on:
           - fetch_document
         args:
