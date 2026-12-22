@@ -27,7 +27,7 @@ only Python's standard library.
 | Input | Default | Description |
 |-------|---------|-------------|
 | `model` | `distilbert/distilbert-base-cased-distilled-squad` | Question-answering model to fine-tune. |
-| `data` | `deepset/covid_qa_deepset` | Parquet file or glob of questions in SQuAD form, as a DuckDB path. |
+| `data` | `hf://datasets/deepset/covid_qa_deepset@refs%2Fconvert%2Fparquet/covid_qa_deepset/train/*.parquet` | Parquet file or glob of questions in SQuAD form, as a DuckDB path. |
 | `eval_every` | `10` | One document in this many is held out, with its questions. |
 | `epochs` | `2` | Training epochs. |
 | `examples_ref` | `main` | Branch, tag or full commit SHA of this repository whose scripts run. |

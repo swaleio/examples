@@ -29,7 +29,7 @@ log, so they are there to read but do not take part in the pick.
 | Input | Default | Description |
 |-------|---------|-------------|
 | `model` | `Qwen/Qwen2.5-1.5B-Instruct` | Model to quantize. |
-| `presets` | `Q3_K_M`, `Q4_K_M`, `Q5_K_M`, `Q6_K`, `Q8_0` | llama.cpp presets to try, as a JSON array. |
+| `presets` | `["Q3_K_M", "Q4_K_M", "Q5_K_M", "Q6_K", "Q8_0"]` | llama.cpp presets to try, as a JSON array. |
 | `max_increase` | `5` | Largest perplexity increase over the 16-bit file the chosen preset may have, in percent. |
 | `hub_repo` | empty | Hugging Face model repo to upload the chosen file to. |
 

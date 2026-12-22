@@ -36,7 +36,7 @@ saved model only ever moves forward.
 | Input | Default | Description |
 |-------|---------|-------------|
 | `repository` | `income-model` | Swale repository in the run's project that keeps the best model. |
-| `data` | `scikit-learn/adult-census-income` | CSV or Parquet file of the table, as a DuckDB path. |
+| `data` | `hf://datasets/scikit-learn/adult-census-income/adult.csv` | CSV or Parquet file of the table, as a DuckDB path. |
 | `target` | `income` | Column to predict; this workflow predicts classes, not numbers. |
 | `test_percent` | `20` | Percentage of rows held out. |
 | `learning_rates` | `["0.03", "0.06", "0.12"]` | One training task per element. |
