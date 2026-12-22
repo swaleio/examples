@@ -25,7 +25,7 @@ values.
 
 | Input | Default | Description |
 |-------|---------|-------------|
-| `data` | `scikit-learn/adult-census-income` | CSV or Parquet file of the table, as a DuckDB path. |
+| `data` | `hf://datasets/scikit-learn/adult-census-income/adult.csv` | CSV or Parquet file of the table, as a DuckDB path. |
 | `target` | `income` | Column to predict. |
 | `task` | `classification` | `classification` or `regression`. |
 | `test_percent` | `20` | Percentage of rows held out. |
