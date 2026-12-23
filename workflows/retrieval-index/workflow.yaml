@@ -148,7 +148,7 @@ blocks:
           response_path: ${{env.WORKFLOW_STORAGE}}/pdf/${{tasks.each_pdf.for_each.index}}.pdf
       chunk:
         name: Convert to chunks
-        uses: swaleio/docling@2.156.0
+        uses: swaleio/docling@2.159.1
         start_on:
           - fetch
         args:
