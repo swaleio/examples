@@ -43,7 +43,7 @@ blocks:
 
       fetch_model:
         name: Fetch the base model
-        uses: swaleio/hf-download@2.6.0-r1
+        uses: swaleio/hf-download@2.8.0
         args:
           repo: ${{inputs.model}}
           dest: ${{env.WORKFLOW_STORAGE}}/base-model
@@ -103,7 +103,7 @@ blocks:
 
       train:
         name: Fine-tune
-        uses: swaleio/trl-sft@1.19.0-r1
+        uses: swaleio/trl-sft@1.20.0
         compute_type: a100-1
         start_on:
           - prepare
@@ -136,7 +136,7 @@ blocks:
 
       answer_base:
         name: Answer with the base model
-        uses: swaleio/vllm-batch@0.34.0-r1
+        uses: swaleio/vllm-batch@0.35.0
         compute_type: a100-1
         start_on:
           - fetch_model
@@ -148,7 +148,7 @@ blocks:
 
       answer_tuned:
         name: Answer with the fine-tuned model
-        uses: swaleio/vllm-batch@0.34.0-r1
+        uses: swaleio/vllm-batch@0.35.0
         compute_type: a100-1
         start_on:
           - train
@@ -191,7 +191,7 @@ blocks:
     tasks:
       upload_model:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload@2.6.0-r1
+        uses: swaleio/hf-upload@2.8.0
         args:
           repo: ${{inputs.hub_repo}}
           source: ${{env.WORKFLOW_STORAGE}}/model

@@ -23,7 +23,7 @@ blocks:
     tasks:
       fetch:
         name: Fetch the model
-        uses: swaleio/hf-download@2.6.0-r1
+        uses: swaleio/hf-download@2.8.0
         args:
           repo: ${{inputs.model}}
           dest: ${{env.WORKFLOW_STORAGE}}/hf
@@ -158,7 +158,7 @@ blocks:
     tasks:
       upload_gguf:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload@2.6.0-r1
+        uses: swaleio/hf-upload@2.8.0
         args:
           repo: ${{inputs.hub_repo}}
           source: ${{env.WORKFLOW_STORAGE}}/release

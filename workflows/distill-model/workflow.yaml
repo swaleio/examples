@@ -57,7 +57,7 @@ blocks:
 
       distill:
         name: Distill
-        uses: swaleio/trl-distillation@1.19.0-r1
+        uses: swaleio/trl-distillation@1.20.0
         compute_type: a100-1
         start_on:
           - prepare
@@ -68,7 +68,7 @@ blocks:
 
       evaluate_before:
         name: Evaluate the student before
-        uses: swaleio/lm-eval@0.4.13-r1
+        uses: swaleio/lm-eval@0.4.13-r2
         compute_type: a100-1
         args:
           model_dir: ${{inputs.student}}
@@ -78,7 +78,7 @@ blocks:
 
       evaluate_after:
         name: Evaluate the student after
-        uses: swaleio/lm-eval@0.4.13-r1
+        uses: swaleio/lm-eval@0.4.13-r2
         compute_type: a100-1
         start_on:
           - distill
@@ -115,7 +115,7 @@ blocks:
     tasks:
       upload_model:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload@2.6.0-r1
+        uses: swaleio/hf-upload@2.8.0
         args:
           repo: ${{inputs.hub_repo}}
           source: ${{env.WORKFLOW_STORAGE}}/student

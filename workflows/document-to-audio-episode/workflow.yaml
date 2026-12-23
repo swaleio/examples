@@ -49,7 +49,7 @@ blocks:
 
       fetch_writer:
         name: Fetch the writer
-        uses: swaleio/hf-download@2.6.0-r1
+        uses: swaleio/hf-download@2.8.0
         args:
           repo: ${{inputs.writer}}
           dest: ${{env.WORKFLOW_STORAGE}}/writer
@@ -57,7 +57,7 @@ blocks:
 
       fetch_voice:
         name: Fetch the dialogue model
-        uses: swaleio/hf-download@2.6.0-r1
+        uses: swaleio/hf-download@2.8.0
         args:
           repo: ${{inputs.voice_model}}
           include: ${{inputs.voice_files}}
@@ -115,7 +115,7 @@ blocks:
 
       write_script:
         name: Write the script
-        uses: swaleio/vllm-batch@0.34.0-r1
+        uses: swaleio/vllm-batch@0.35.0
         compute_type: a100-1
         start_on:
           - fetch_writer
@@ -187,7 +187,7 @@ blocks:
     tasks:
       speak:
         name: Voice the lines
-        uses: swaleio/transformers@5.26.0
+        uses: swaleio/transformers@5.27.1
         compute_type: a100-1
         args:
           script: |

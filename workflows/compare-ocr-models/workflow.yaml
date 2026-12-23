@@ -46,7 +46,7 @@ blocks:
 
       fetch_benchmark:
         name: Fetch the benchmark
-        uses: swaleio/hf-download@2.6.0-r1
+        uses: swaleio/hf-download@2.8.0
         args:
           repo: ${{inputs.benchmark}}
           repo_type: dataset
@@ -106,7 +106,7 @@ blocks:
     tasks:
       fetch_model:
         name: Fetch the model
-        uses: swaleio/hf-download@2.6.0-r1
+        uses: swaleio/hf-download@2.8.0
         args:
           repo: ${{tasks.each_model.for_each.item}}
           dest: ${{env.WORKFLOW_STORAGE}}/models/${{tasks.each_model.for_each.index}}
@@ -133,7 +133,7 @@ blocks:
 
       read:
         name: Read the pages
-        uses: swaleio/vllm-batch@0.34.0-r1
+        uses: swaleio/vllm-batch@0.35.0
         compute_type: a100-1
         start_on:
           - fetch_model

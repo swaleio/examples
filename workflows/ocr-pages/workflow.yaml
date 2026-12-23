@@ -20,7 +20,7 @@ blocks:
     tasks:
       fetch_model:
         name: Fetch model
-        uses: swaleio/hf-download@2.6.0-r1
+        uses: swaleio/hf-download@2.8.0
         args:
           repo: ${{inputs.model}}
           dest: ${{env.WORKFLOW_STORAGE}}/model
@@ -76,7 +76,7 @@ blocks:
 
       transcribe:
         name: Transcribe pages
-        uses: swaleio/vllm-batch@0.34.0-r1
+        uses: swaleio/vllm-batch@0.35.0
         compute_type: a100-1
         start_on:
           - fetch_model
