@@ -46,7 +46,7 @@ blocks:
 
       convert:
         name: Convert to a 16-bit GGUF file
-        uses: swaleio/llamacpp-convert@b13043
+        uses: swaleio/llamacpp-convert@b13642
         start_on:
           - fetch
           - make_dirs
@@ -56,7 +56,7 @@ blocks:
 
       measure_16bit:
         name: Measure the 16-bit file
-        uses: swaleio/llamacpp-perplexity@b13043
+        uses: swaleio/llamacpp-perplexity@b13642
         compute_type: a100-1
         start_on:
           - convert
@@ -130,14 +130,14 @@ blocks:
     tasks:
       quantize:
         name: Quantize
-        uses: swaleio/llamacpp-quantize@b13043
+        uses: swaleio/llamacpp-quantize@b13642
         args:
           input_gguf: ${{env.WORKFLOW_STORAGE}}/gguf/model-16bit.gguf
           output_gguf: ${{env.WORKFLOW_STORAGE}}/gguf/model-${{tasks.each_preset.for_each.item}}.gguf
           preset: ${{tasks.each_preset.for_each.item}}
       measure:
         name: Measure perplexity
-        uses: swaleio/llamacpp-perplexity@b13043
+        uses: swaleio/llamacpp-perplexity@b13642
         compute_type: a100-1
         start_on:
           - quantize
@@ -147,7 +147,7 @@ blocks:
           log_file: ${{env.WORKFLOW_STORAGE}}/logs/${{tasks.each_preset.for_each.item}}.log
       bench:
         name: Benchmark speed
-        uses: swaleio/llamacpp-bench@b13043
+        uses: swaleio/llamacpp-bench@b13642
         compute_type: a100-1
         start_on:
           - quantize
