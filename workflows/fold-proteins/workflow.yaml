@@ -43,7 +43,7 @@ blocks:
 
       fetch_model:
         name: Fetch the model
-        uses: swaleio/hf-download@2.6.0-r1
+        uses: swaleio/hf-download@2.8.0
         args:
           repo: ${{inputs.model}}
           dest: ${{env.WORKFLOW_STORAGE}}/model
@@ -146,7 +146,7 @@ blocks:
     tasks:
       fold:
         name: Fold proteins
-        uses: swaleio/transformers@5.26.0
+        uses: swaleio/transformers@5.27.1
         compute_type: a100-1
         args:
           script: |
@@ -167,7 +167,7 @@ blocks:
     tasks:
       upload_ranking:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload@2.6.0-r1
+        uses: swaleio/hf-upload@2.8.0
         args:
           repo: ${{inputs.hub_repo}}
           repo_type: dataset

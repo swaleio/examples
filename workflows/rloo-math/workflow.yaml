@@ -59,7 +59,7 @@ blocks:
 
       train:
         name: Train with RLOO
-        uses: swaleio/trl-rloo@1.19.0-r2
+        uses: swaleio/trl-rloo@1.20.0
         compute_type: a100-1
         start_on:
           - prepare
@@ -70,7 +70,7 @@ blocks:
 
       evaluate_base:
         name: Evaluate the base model
-        uses: swaleio/lm-eval@0.4.13-r1
+        uses: swaleio/lm-eval@0.4.13-r2
         compute_type: a100-1
         args:
           model_dir: ${{inputs.model}}
@@ -80,7 +80,7 @@ blocks:
 
       evaluate_trained:
         name: Evaluate the trained model
-        uses: swaleio/lm-eval@0.4.13-r1
+        uses: swaleio/lm-eval@0.4.13-r2
         compute_type: a100-1
         start_on:
           - train
@@ -117,7 +117,7 @@ blocks:
     tasks:
       upload_model:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload@2.6.0-r1
+        uses: swaleio/hf-upload@2.8.0
         args:
           repo: ${{inputs.hub_repo}}
           source: ${{env.WORKFLOW_STORAGE}}/trained

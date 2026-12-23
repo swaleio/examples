@@ -52,7 +52,7 @@ blocks:
 
       fetch_detector:
         name: Fetch the detector
-        uses: swaleio/hf-download@2.6.0-r1
+        uses: swaleio/hf-download@2.8.0
         args:
           repo: ${{inputs.detector}}
           dest: ${{env.WORKFLOW_STORAGE}}/detector
@@ -60,7 +60,7 @@ blocks:
 
       fetch_tracker:
         name: Fetch the tracker
-        uses: swaleio/hf-download@2.6.0-r1
+        uses: swaleio/hf-download@2.8.0
         args:
           repo: ${{inputs.tracker}}
           dest: ${{env.WORKFLOW_STORAGE}}/tracker
@@ -81,7 +81,7 @@ blocks:
 
       track:
         name: Find the objects and follow them
-        uses: swaleio/transformers@5.26.0
+        uses: swaleio/transformers@5.27.1
         compute_type: a100-1
         start_on:
           - fetch_scripts

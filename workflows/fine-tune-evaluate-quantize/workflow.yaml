@@ -52,7 +52,7 @@ blocks:
 
       train:
         name: Fine-tune
-        uses: swaleio/trl-sft@1.19.0-r1
+        uses: swaleio/trl-sft@1.20.0
         compute_type: a100-1
         start_on:
           - write_config
@@ -82,7 +82,7 @@ blocks:
 
       evaluate:
         name: Evaluate
-        uses: swaleio/lm-eval@0.4.13-r1
+        uses: swaleio/lm-eval@0.4.13-r2
         compute_type: a100-1
         start_on:
           - tokenizer_config
@@ -93,7 +93,7 @@ blocks:
 
       convert:
         name: Convert to GGUF
-        uses: swaleio/llamacpp-convert@b13043
+        uses: swaleio/llamacpp-convert@b13642
         start_on:
           - tokenizer_config
         args:
@@ -102,7 +102,7 @@ blocks:
 
       quantize:
         name: Quantize
-        uses: swaleio/llamacpp-quantize@b13043
+        uses: swaleio/llamacpp-quantize@b13642
         start_on:
           - convert
         args:
@@ -123,7 +123,7 @@ blocks:
     tasks:
       upload_gguf:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload@2.6.0-r1
+        uses: swaleio/hf-upload@2.8.0
         args:
           repo: ${{inputs.hub_repo}}
           source: ${{env.WORKFLOW_STORAGE}}/release

@@ -29,7 +29,7 @@ blocks:
     tasks:
       fetch_model:
         name: Fetch whisper model
-        uses: swaleio/hf-download@2.6.0-r1
+        uses: swaleio/hf-download@2.8.0
         args:
           repo: ggerganov/whisper.cpp
           include: ${{inputs.whisper_model}}
@@ -139,7 +139,7 @@ blocks:
     tasks:
       upload_dataset:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload@2.6.0-r1
+        uses: swaleio/hf-upload@2.8.0
         args:
           repo: ${{inputs.hub_repo}}
           repo_type: dataset

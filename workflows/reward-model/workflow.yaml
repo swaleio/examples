@@ -45,7 +45,7 @@ blocks:
 
       train:
         name: Train the reward model
-        uses: swaleio/trl-reward@1.19.0-r1
+        uses: swaleio/trl-reward@1.20.0
         compute_type: a100-1
         start_on:
           - write_config
@@ -55,7 +55,7 @@ blocks:
 
       score:
         name: Score held-out pairs
-        uses: swaleio/transformers@5.26.0
+        uses: swaleio/transformers@5.27.1
         compute_type: a100-1
         start_on:
           - train
@@ -103,7 +103,7 @@ blocks:
     tasks:
       upload_model:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload@2.6.0-r1
+        uses: swaleio/hf-upload@2.8.0
         args:
           repo: ${{inputs.hub_repo}}
           source: ${{env.WORKFLOW_STORAGE}}/reward-model

@@ -62,12 +62,13 @@
       "minimumReleaseAge": "3 days"
     },
     {
-      "description": "A new release of a task definition the workflows pin goes in one pull request, at any time, that waits for review: the check reads the release's inputs, but only running an example tests it. Swale's own releases need no waiting period.",
+      "description": "A new release of a task definition the workflows pin goes in one pull request, at any time, that waits for review: the check reads the release's inputs, but only running an example tests it. Swale's own releases need no waiting period. A llama.cpp version is one build number, which can jump past the 500 Renovate allows by default.",
       "matchPackageNames": [
         "swaleio/task-definitions"
       ],
       "groupName": "task definitions",
       "separateMajorMinor": false,
+      "maxMajorIncrement": 0,
       "automerge": false,
       "minimumReleaseAge": null,
       "schedule": [

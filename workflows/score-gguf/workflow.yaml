@@ -23,7 +23,7 @@ blocks:
     tasks:
       fetch:
         name: Fetch the GGUF file
-        uses: swaleio/hf-download@2.6.0-r1
+        uses: swaleio/hf-download@2.8.0
         args:
           repo: ${{inputs.repo}}
           include: ${{inputs.file}}
@@ -49,7 +49,7 @@ blocks:
 
       serve:
         name: Serve the model
-        uses: swaleio/llamacpp-server@b13043
+        uses: swaleio/llamacpp-server@b13642
         compute_type: cpu-16
         start_on:
           - fetch

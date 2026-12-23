@@ -51,7 +51,7 @@ blocks:
 
       fetch_base:
         name: Fetch base model
-        uses: swaleio/hf-download@2.6.0-r1
+        uses: swaleio/hf-download@2.8.0
         args:
           repo: ${{inputs.model}}
           dest: ${{env.WORKFLOW_STORAGE}}/base
@@ -59,7 +59,7 @@ blocks:
 
       fetch_judge:
         name: Fetch judge
-        uses: swaleio/hf-download@2.6.0-r1
+        uses: swaleio/hf-download@2.8.0
         args:
           repo: ${{inputs.judge}}
           dest: ${{env.WORKFLOW_STORAGE}}/judge
@@ -67,7 +67,7 @@ blocks:
 
       train:
         name: Align with KTO
-        uses: swaleio/trl-kto@1.19.0-r2
+        uses: swaleio/trl-kto@1.20.0
         compute_type: a100-1
         start_on:
           - write_config
@@ -98,7 +98,7 @@ blocks:
 
       answer_base:
         name: Answer with the base model
-        uses: swaleio/vllm-batch@0.34.0-r1
+        uses: swaleio/vllm-batch@0.35.0
         compute_type: a100-1
         start_on:
           - fetch_base
@@ -110,7 +110,7 @@ blocks:
 
       answer_aligned:
         name: Answer with the aligned model
-        uses: swaleio/vllm-batch@0.34.0-r1
+        uses: swaleio/vllm-batch@0.35.0
         compute_type: a100-1
         start_on:
           - train
@@ -153,7 +153,7 @@ blocks:
 
       judge:
         name: Judge
-        uses: swaleio/vllm-batch@0.34.0-r1
+        uses: swaleio/vllm-batch@0.35.0
         compute_type: a100-1
         start_on:
           - fetch_judge
@@ -194,7 +194,7 @@ blocks:
     tasks:
       upload_model:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload@2.6.0-r1
+        uses: swaleio/hf-upload@2.8.0
         args:
           repo: ${{inputs.hub_repo}}
           source: ${{env.WORKFLOW_STORAGE}}/aligned
