@@ -20,7 +20,7 @@ blocks:
     tasks:
       fetch_model:
         name: Fetch whisper model
-        uses: swaleio/hf-download@2.8.0
+        uses: swaleio/hf-download@2.8.0-r1
         args:
           repo: ggerganov/whisper.cpp
           include: ${{inputs.whisper_model}}
