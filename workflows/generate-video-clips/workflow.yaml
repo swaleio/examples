@@ -55,7 +55,7 @@ blocks:
 
       fetch_model:
         name: Fetch the model
-        uses: swaleio/hf-download@2.8.0
+        uses: swaleio/hf-download@2.8.0-r1
         args:
           repo: ${{inputs.model}}
           include: ${{inputs.model_files}}

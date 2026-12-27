@@ -46,7 +46,7 @@ blocks:
 
       pull_saved:
         name: Pull the saved model
-        uses: swaleio/swale-pull@1.5.0
+        uses: swaleio/swale-pull@1.6.0
         args:
           target: ${{env.WORKFLOW_PROJECT_NAME}}/${{inputs.repository}}:best
           dest: ${{env.WORKFLOW_STORAGE}}/saved
@@ -132,7 +132,7 @@ blocks:
     tasks:
       push_best:
         name: Replace the saved model
-        uses: swaleio/swale-push@1.5.0
+        uses: swaleio/swale-push@1.6.0
         args:
           target: ${{env.WORKFLOW_PROJECT_NAME}}/${{inputs.repository}}:best
           source: ${{env.WORKFLOW_STORAGE}}/winner
@@ -141,7 +141,7 @@ blocks:
 
       push_history:
         name: Keep a copy under this run's own tag
-        uses: swaleio/swale-push@1.5.0
+        uses: swaleio/swale-push@1.6.0
         start_on:
           - push_best
         args:
