@@ -53,6 +53,18 @@
       "automerge": false
     },
     {
+      "description": "The check compiles the scripts on the oldest Python the task images run them on; a newer one would accept syntax those images reject. A newer Python is listed in the Dependency Dashboard, and a pull request opens only when it is ticked there, once every image has moved past the version the check runs.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDepNames": [
+        "python"
+      ],
+      "dependencyDashboardApproval": true,
+      "groupName": null,
+      "automerge": false
+    },
+    {
       "description": "A new release of an action or a Python package waits three days before Renovate offers it, so a compromised release is more likely to be caught before anything here runs it.",
       "matchDatasources": [
         "github-tags",
