@@ -75,7 +75,7 @@ blocks:
 
       evaluate_a:
         name: Evaluate A
-        uses: swaleio/lm-eval@0.4.13-r2
+        uses: swaleio/lm-eval@0.4.13-r3
         compute_type: a100-1
         start_on:
           - train_a
@@ -86,7 +86,7 @@ blocks:
 
       evaluate_b:
         name: Evaluate B
-        uses: swaleio/lm-eval@0.4.13-r2
+        uses: swaleio/lm-eval@0.4.13-r3
         compute_type: a100-1
         start_on:
           - train_b
