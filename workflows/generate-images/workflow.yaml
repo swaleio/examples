@@ -50,7 +50,7 @@ blocks:
     tasks:
       fetch_scripts:
         name: Fetch the example scripts
-        uses: swaleio/git-clone@2.56.1-r2
+        uses: swaleio/git-clone@2.56.1-r3
         args:
           repository_url: https://github.com/swaleio/examples.git
           revision: ${{inputs.examples_ref}}
@@ -128,7 +128,7 @@ blocks:
 
       judge:
         name: Score the images
-        uses: swaleio/vllm-batch@0.35.0
+        uses: swaleio/vllm-batch@0.36.0
         compute_type: a100-1
         start_on:
           - fetch_judge

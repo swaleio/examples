@@ -82,7 +82,7 @@ blocks:
 
       evaluate:
         name: Evaluate
-        uses: swaleio/lm-eval@0.4.13-r2
+        uses: swaleio/lm-eval@0.4.13-r3
         compute_type: a100-1
         start_on:
           - tokenizer_config
@@ -93,7 +93,7 @@ blocks:
 
       convert:
         name: Convert to GGUF
-        uses: swaleio/llamacpp-convert@b13642
+        uses: swaleio/llamacpp-convert@b13728
         start_on:
           - tokenizer_config
         args:
@@ -102,7 +102,7 @@ blocks:
 
       quantize:
         name: Quantize
-        uses: swaleio/llamacpp-quantize@b13642
+        uses: swaleio/llamacpp-quantize@b13728
         start_on:
           - convert
         args:

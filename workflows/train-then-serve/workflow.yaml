@@ -65,7 +65,7 @@ blocks:
 
       serve:
         name: Serve the fine-tuned model
-        uses: swaleio/vllm-serve@0.35.0
+        uses: swaleio/vllm-serve@0.36.0
         compute_type: a100-1
         start_on:
           - train

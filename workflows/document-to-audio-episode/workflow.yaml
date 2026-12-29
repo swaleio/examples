@@ -41,7 +41,7 @@ blocks:
     tasks:
       fetch_scripts:
         name: Fetch the example scripts
-        uses: swaleio/git-clone@2.56.1-r2
+        uses: swaleio/git-clone@2.56.1-r3
         args:
           repository_url: https://github.com/swaleio/examples.git
           revision: ${{inputs.examples_ref}}
@@ -74,7 +74,7 @@ blocks:
 
       convert:
         name: Convert the document to Markdown
-        uses: swaleio/docling@2.159.1
+        uses: swaleio/docling@2.159.2
         start_on:
           - fetch_document
         args:
@@ -115,7 +115,7 @@ blocks:
 
       write_script:
         name: Write the script
-        uses: swaleio/vllm-batch@0.35.0
+        uses: swaleio/vllm-batch@0.36.0
         compute_type: a100-1
         start_on:
           - fetch_writer

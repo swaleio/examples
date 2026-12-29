@@ -59,7 +59,7 @@ blocks:
 
       evaluate_merge:
         name: Evaluate the merge
-        uses: swaleio/lm-eval@0.4.13-r2
+        uses: swaleio/lm-eval@0.4.13-r3
         compute_type: a100-1
         start_on:
           - merge
@@ -70,7 +70,7 @@ blocks:
 
       evaluate_a:
         name: Evaluate fine-tune A
-        uses: swaleio/lm-eval@0.4.13-r2
+        uses: swaleio/lm-eval@0.4.13-r3
         compute_type: a100-1
         args:
           model_dir: ${{inputs.model_a}}
@@ -80,7 +80,7 @@ blocks:
 
       evaluate_b:
         name: Evaluate fine-tune B
-        uses: swaleio/lm-eval@0.4.13-r2
+        uses: swaleio/lm-eval@0.4.13-r3
         compute_type: a100-1
         args:
           model_dir: ${{inputs.model_b}}

@@ -57,7 +57,7 @@ blocks:
 
       generate:
         name: Generate
-        uses: swaleio/vllm-batch@0.35.0
+        uses: swaleio/vllm-batch@0.36.0
         compute_type: a100-1
         start_on:
           - model

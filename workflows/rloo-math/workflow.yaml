@@ -70,7 +70,7 @@ blocks:
 
       evaluate_base:
         name: Evaluate the base model
-        uses: swaleio/lm-eval@0.4.13-r2
+        uses: swaleio/lm-eval@0.4.13-r3
         compute_type: a100-1
         args:
           model_dir: ${{inputs.model}}
@@ -80,7 +80,7 @@ blocks:
 
       evaluate_trained:
         name: Evaluate the trained model
-        uses: swaleio/lm-eval@0.4.13-r2
+        uses: swaleio/lm-eval@0.4.13-r3
         compute_type: a100-1
         start_on:
           - train
