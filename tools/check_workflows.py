@@ -4,7 +4,8 @@
 
 For each workflows/<name>/workflow.yaml it checks that the file parses, uses only
 the keys the workflow syntax allows, has a description of at most 160 characters,
-names compute types Swale offers, and that every task names a released version of
+names compute types Swale offers, gives env, outbound_traffic and workflow_storage
+only names and values the syntax allows, and that every task names a released version of
 a catalog definition, as swaleio/<definition>@<version>, passes only inputs that
 release declares and every input it requires, and runs a definition that needs a
 GPU on a GPU compute type and a CPU definition on a CPU one. A release is read
@@ -26,9 +27,14 @@ import yaml
 
 COMPUTE_TYPES = {"cpu-2", "cpu-4", "cpu-16", "a100-1", "h100-1"}
 GPU_TYPES = {"a100-1", "h100-1"}
-WORKFLOW_KEYS = {"name", "description", "compute_type", "inputs", "blocks", "entry_point"}
-TASK_KEYS = {"name", "uses", "compute_type", "start_on", "terminate_on", "args", "image_credentials", "if", "for_each"}
+WORKFLOW_STORAGE_VALUES = ("read_write", "read_only", "none")
+WORKFLOW_KEYS = {"name", "description", "compute_type", "inputs", "blocks", "entry_point", "env", "outbound_traffic",
+                 "workflow_storage"}
+TASK_KEYS = {"name", "uses", "compute_type", "start_on", "terminate_on", "args", "image_credentials", "if", "for_each",
+             "env", "outbound_traffic", "workflow_storage"}
+OUTBOUND_TRAFFIC_KEYS = {"internet", "tasks"}
 NAME_RE = re.compile(r"^[A-Za-z0-9 ._-]{1,100}$")
+ENV_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\Z")
 EXPR_RE = re.compile(r"\$\{\{\s*(.*?)\s*\}\}")
 # A path in the clone of this repository, as {examples}/... or {storage}/examples/...
 REPO_PATH_RE = re.compile(r"(?:\{examples\}|\}/examples)/([^\s\"',)]+)")
@@ -48,6 +54,38 @@ def load_definition(catalog, name, version):
     return front
 
 
+def check_env(env, where):
+    if env is None:
+        return []
+    if not isinstance(env, dict):
+        return [f"{where}: env must be a map of names to values"]
+    errors = []
+    for name, value in env.items():
+        if not ENV_NAME_RE.match(str(name)):
+            errors.append(f"{where}: env name {name!r} must be letters, digits and '_', not starting with a digit")
+        if isinstance(value, (dict, list)):
+            errors.append(f"{where}: env {name!r} must be a single value")
+    return errors
+
+
+def check_task_access(owner, where):
+    errors = []
+    traffic = owner.get("outbound_traffic")
+    if traffic is not None and not isinstance(traffic, dict):
+        errors.append(f"{where}: outbound_traffic must be a map holding internet and tasks")
+    elif traffic:
+        unknown = set(traffic) - OUTBOUND_TRAFFIC_KEYS
+        if unknown:
+            errors.append(f"{where}: unknown outbound_traffic keys {sorted(unknown, key=str)}")
+        for name in sorted(OUTBOUND_TRAFFIC_KEYS & set(traffic)):
+            if not isinstance(traffic[name], (bool, type(None))):
+                errors.append(f"{where}: outbound_traffic {name} {traffic[name]!r} must be true or false")
+    storage = owner.get("workflow_storage")
+    if storage is not None and storage not in WORKFLOW_STORAGE_VALUES:
+        errors.append(f"{where}: workflow_storage {storage!r} must be one of {', '.join(WORKFLOW_STORAGE_VALUES)}")
+    return errors
+
+
 def check_workflow(path, catalog):
     errors = []
     try:
@@ -65,12 +103,14 @@ def check_workflow(path, catalog):
     default_compute = wf.get("compute_type")
     if default_compute not in COMPUTE_TYPES:
         errors.append(f"compute_type {default_compute!r} is not one Swale offers")
+    errors += check_env(wf.get("env"), "workflow") + check_task_access(wf, "workflow")
     inputs = wf.get("inputs") or {}
     blocks = wf.get("blocks") or {}
     if wf.get("entry_point", "main") not in blocks:
         errors.append(f"entry_point {wf.get('entry_point', 'main')!r} names no block")
     all_tasks = {}
     for block_name, block in blocks.items():
+        errors += check_env(block.get("env"), f"block {block_name!r}")
         for key, task in (block.get("tasks") or {}).items():
             if key in all_tasks:
                 errors.append(f"task key {key!r} is used twice")
@@ -82,6 +122,7 @@ def check_workflow(path, catalog):
             errors.append(f"{where}: unknown keys {sorted(unknown)}")
         if not task.get("name"):
             errors.append(f"{where}: has no name")
+        errors += check_env(task.get("env"), where)
         block_tasks = blocks[block_name]["tasks"]
         for dep_kind in ("start_on", "terminate_on"):
             for dep in task.get(dep_kind) or []:
@@ -98,7 +139,11 @@ def check_workflow(path, catalog):
             for target in filter(None, targets):
                 if target not in blocks:
                     errors.append(f"{where}: names block {target!r}, which does not exist")
+            for setting in ("outbound_traffic", "workflow_storage"):
+                if task.get(setting) is not None:
+                    errors.append(f"{where}: an if or for_each task cannot declare {setting}")
             continue
+        errors += check_task_access(task, where)
         uses = str(task.get("uses", ""))
         m = re.match(r"^swaleio/([A-Za-z0-9_-]+)@([^\s@/]+)$", uses)
         if not m:
