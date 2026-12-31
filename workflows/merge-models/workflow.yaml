@@ -49,7 +49,7 @@ blocks:
 
       merge:
         name: Merge
-        uses: swaleio/mergekit@0.1.5-r4
+        uses: swaleio/mergekit@0.1.5-r5
         start_on:
           - write_config
         args:
@@ -121,7 +121,7 @@ blocks:
     tasks:
       upload_merge:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload@2.8.0-r1
+        uses: swaleio/hf-upload@2.9.0
         args:
           repo: ${{inputs.hub_repo}}
           source: ${{env.WORKFLOW_STORAGE}}/merged

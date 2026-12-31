@@ -55,7 +55,7 @@ blocks:
 
       train_a:
         name: Fine-tune A
-        uses: swaleio/trl-sft@1.20.0
+        uses: swaleio/trl-sft@1.21.0-r1
         compute_type: a100-1
         start_on:
           - write_configs
@@ -65,7 +65,7 @@ blocks:
 
       train_b:
         name: Fine-tune B
-        uses: swaleio/trl-sft@1.20.0
+        uses: swaleio/trl-sft@1.21.0-r1
         compute_type: a100-1
         start_on:
           - write_configs
