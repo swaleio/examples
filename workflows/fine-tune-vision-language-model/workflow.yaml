@@ -43,7 +43,7 @@ blocks:
 
       fetch_model:
         name: Fetch the base model
-        uses: swaleio/hf-download@2.8.0-r1
+        uses: swaleio/hf-download@2.9.0
         args:
           repo: ${{inputs.model}}
           dest: ${{env.WORKFLOW_STORAGE}}/base-model
@@ -103,7 +103,7 @@ blocks:
 
       train:
         name: Fine-tune
-        uses: swaleio/trl-sft@1.20.0
+        uses: swaleio/trl-sft@1.21.0-r1
         compute_type: a100-1
         start_on:
           - prepare
@@ -191,7 +191,7 @@ blocks:
     tasks:
       upload_model:
         name: Upload to the Hugging Face Hub
-        uses: swaleio/hf-upload@2.8.0-r1
+        uses: swaleio/hf-upload@2.9.0
         args:
           repo: ${{inputs.hub_repo}}
           source: ${{env.WORKFLOW_STORAGE}}/model

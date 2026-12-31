@@ -20,7 +20,7 @@ blocks:
     tasks:
       fetch_model:
         name: Fetch model
-        uses: swaleio/hf-download@2.8.0-r1
+        uses: swaleio/hf-download@2.9.0
         args:
           repo: ${{inputs.model}}
           dest: ${{env.WORKFLOW_STORAGE}}/model

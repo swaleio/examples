@@ -121,7 +121,7 @@ blocks:
     tasks:
       push_package:
         name: Push the package to a Swale repository
-        uses: swaleio/swale-push@1.6.0
+        uses: swaleio/swale-push@1.6.0-r1
         args:
           target: ${{env.WORKFLOW_PROJECT_NAME}}/${{inputs.repository}}
           source: ${{env.WORKFLOW_STORAGE}}/package
